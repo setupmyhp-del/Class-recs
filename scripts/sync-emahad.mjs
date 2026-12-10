@@ -234,8 +234,8 @@ async function main() {
   }
 
   const rootDir = process.cwd();
-  const jsonPath = path.join(rootDir, 'videos.json');
-  const jsPath = path.join(rootDir, 'videos.js');
+  const jsonPath = path.join(rootDir, 'public', 'videos.json');
+  const jsPath = path.join(rootDir, 'public', 'videos.js');
   const library = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
   const existingIds = new Set(library.videos.map(v => String(v.id)));
 
