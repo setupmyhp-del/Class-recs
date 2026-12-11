@@ -16,12 +16,12 @@ import path from 'node:path';
 
 const BASE_URL = 'https://campus.emahad.org';
 
-// Known BigBlueButton activity IDs (bn) from existing Mahad library
+// Exact eMahad BigBlueButton class pages (cmid = view.php?id=..., bn = activity ID)
 const TARGET_CLASSES = [
-  { name: 'Lugha Class', bn: '1894', match: /lugha/i },
-  { name: 'Sarf Class', bn: '1890', match: /sarf/i },
-  { name: 'Nahw Class', bn: '1892', match: /nahw/i },
-  { name: 'Fiqh Class', bn: '1893', match: /fiqh/i }
+  { name: 'Lugha Class', bn: '1894', cmid: '59500', url: `${BASE_URL}/mod/bigbluebuttonbn/view.php?id=59500`, match: /lugha/i },
+  { name: 'Sarf Class', bn: '1890', cmid: '59488', url: `${BASE_URL}/mod/bigbluebuttonbn/view.php?id=59488`, match: /sarf/i },
+  { name: 'Nahw Class', bn: '1892', cmid: '59493', url: `${BASE_URL}/mod/bigbluebuttonbn/view.php?id=59493`, match: /nahw/i },
+  { name: 'Fiqh Class', bn: '1893', cmid: '59497', url: `${BASE_URL}/mod/bigbluebuttonbn/view.php?id=59497`, match: /fiqh/i }
 ];
 
 // Minimal cookie jar for MoodleSession
@@ -152,8 +152,84 @@ function parseRecordingsFromHtml(html, category, defaultBn) {
   return found;
 }
 
+function parseMoodleTableData(tableDataStr, category, defaultBn) {
+  const found = [];
+  let rows;
+  try {
+    rows = typeof tableDataStr === 'string' ? JSON.parse(tableDataStr) : tableDataStr;
+  } catch (_) {
+    return [];
+  }
+  if (!Array.isArray(rows)) return [];
+
+  for (const row of rows) {
+    const playbackHtml = String(row.playback || row.preview || '');
+    const urlMatch = playbackHtml.match(/(?:https?:\/\/campus\.emahad\.org)?\/mod\/bigbluebuttonbn\/bbb_view\.php\?[^"'\s<>\\]+/i);
+    if (!urlMatch) continue;
+    const cleanUrl = urlMatch[0].replace(/&amp;/g, '&').replace(/\\\//g, '/');
+    const fullUrl = cleanUrl.startsWith('http') ? cleanUrl : `${BASE_URL}${cleanUrl}`;
+    const ridMatch = fullUrl.match(/[?&]rid=(\d+)/i);
+    if (!ridMatch) continue;
+
+    const title = decodeHtml(row.recording || row.name || '') || category;
+    const description = decodeHtml(row.description || '');
+    let dateStr = '';
+    if (typeof row.date === 'number' && row.date > 1e9) {
+      const ms = row.date > 1e12 ? row.date : row.date * 1000;
+      dateStr = new Date(ms).toLocaleDateString('en-US', {
+        weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC'
+      });
+    } else if (row.date) {
+      dateStr = decodeHtml(row.date);
+    }
+    const durMatch = String(row.duration || '').match(/(\d+)/);
+
+    found.push({
+      id: ridMatch[1],
+      title,
+      description,
+      date: dateStr,
+      durationMinutes: durMatch ? Number(durMatch[1]) : 40,
+      url: fullUrl.includes('bn=') ? fullUrl : `${BASE_URL}/mod/bigbluebuttonbn/bbb_view.php?action=play&bn=${defaultBn}&rid=${ridMatch[1]}&rtype=presentation`,
+      category
+    });
+  }
+  return found;
+}
+
 async function fetchBbbTableAjax(bn, sesskey, category) {
   if (!sesskey) return [];
+
+  // 1. Modern Moodle 4.x Webservice AJAX (mod_bigbluebuttonbn_get_recordings)
+  try {
+    const wsUrl = `${BASE_URL}/lib/ajax/service.php?sesskey=${encodeURIComponent(sesskey)}&info=mod_bigbluebuttonbn_get_recordings`;
+    const res = await http(wsUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json'
+      },
+      body: JSON.stringify([{
+        index: 0,
+        methodname: 'mod_bigbluebuttonbn_get_recordings',
+        args: { bigbluebuttonbnid: Number(bn), tools: 'protect,unprotect,publish,unpublish,delete' }
+      }])
+    });
+    if (res.ok) {
+      const json = await res.json();
+      const first = Array.isArray(json) ? json[0] : null;
+      const tableData = first?.data?.tabledata?.data;
+      if (tableData) {
+        const parsed = parseMoodleTableData(tableData, category, bn);
+        if (parsed.length) return parsed;
+      }
+      const rawText = JSON.stringify(json);
+      const fallbackParsed = parseRecordingsFromHtml(rawText, category, bn);
+      if (fallbackParsed.length) return fallbackParsed;
+    }
+  } catch (_) {}
+
+  // 2. Legacy Moodle BigBlueButton AJAX fallback
   try {
     const endpoint = `${BASE_URL}/mod/bigbluebuttonbn/bbb_ajax.php?action=recording_info&bn=${bn}&sesskey=${encodeURIComponent(sesskey)}`;
     const res = await http(endpoint, { headers: { Accept: 'application/json' } });
@@ -246,7 +322,7 @@ async function main() {
   const newlyFound = [];
 
   for (const cls of TARGET_CLASSES) {
-    const tabUrl = discoveredTabs.get(cls.name) || `${BASE_URL}/mod/bigbluebuttonbn/view.php?b=${cls.bn}`;
+    const tabUrl = cls.url || discoveredTabs.get(cls.name) || `${BASE_URL}/mod/bigbluebuttonbn/view.php?b=${cls.bn}`;
     console.log(`   Checking ${cls.name}: ${tabUrl}`);
     const pageRes = await http(tabUrl);
     const pageHtml = await pageRes.text();
