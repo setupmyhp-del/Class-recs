@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d0a1a">
+  <meta name="description" content="في سبيل الله — Class recordings player with notes, study queues, progress tracking, and a free Arabic AI Study Studio.">
+  <meta property="og:title" content="في سبيل الله">
+  <meta property="og:description" content="Lugha, Sarf, Nahw, and Fiqh class recordings with progress tracking, study notes, and Arabic AI tools.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23c084fc'/%3E%3Cstop offset='100%25' stop-color='%236d28d9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M25 20l20 12-20 12V20z' fill='%23fff'/%3E%3C/svg%3E">
+  <title>في سبيل الله</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    (function(){try{var t=localStorage.getItem('mahad-theme-v1');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(_){}})();
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Offline connection banner -->
+  <div class="offline-banner" id="offlineBanner" role="alert" hidden>
+    ⚠ You appear to be offline — recordings need an internet connection, but your saved notes &amp; flashcards still work locally.
+  </div>
+  <!-- Ambient Purple Glow Backdrop -->
+  <div class="bg-orb orb-1" aria-hidden="true"></div>
+  <div class="bg-orb orb-2" aria-hidden="true"></div>
+
+  <!-- eMahad Login Modal -->
+  <div class="login-notice" id="loginNotice" role="dialog" aria-modal="true" aria-labelledby="loginNoticeTitle" hidden>
+    <div class="login-notice-card glass-card">
+      <div class="login-notice-icon">🔐</div>
+      <h2 id="loginNoticeTitle">Sign in to eMahad</h2>
+      <p>Sign in to your eMahad Campus account so your class recordings load smoothly inside the player.</p>
+      <div class="login-status-box" id="loginPopupStatus">
+        <span>A popup window will appear for login. Once you sign in and close it, your video will load automatically.</span>
+      </div>
+      <button class="login-campus-link" id="openEmahadPopupBtn" type="button">Sign in to eMahad Campus ↗</button>
+      <a class="login-direct-link" id="directEmahadLoginLink" href="https://campus.emahad.org/login/index.php" target="_blank" rel="noopener">Popup blocked? Open login in a new tab ↗</a>
+      <button class="login-continue" id="loginContinue" type="button">I'm already signed in — Continue to videos</button>
+      <div class="login-prefs">
+        <label class="login-remember"><input type="checkbox" id="loginDontShowToday" checked> Don't ask again today</label>
+        <label class="login-remember"><input type="checkbox" id="loginNeverAsk"> Never ask again on this device</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-shell" id="appShell">
+    <!-- Left Collapsible Sidebar -->
+    <aside class="sidebar glass-panel" id="sidebar" aria-label="Course library navigation">
+      <div class="brand-row">
+        <div class="brand-info">
+          <div class="brand-title arabic-brand" dir="rtl">في سبيل الله</div>
+          <div class="brand-subtitle" id="catalogRangeNote">Last synced: —</div>
+        </div>
+        <button class="icon-button close-sidebar" id="closeSidebar" aria-label="Close menu">✕</button>
+      </div>
+
+      <div class="sidebar-summary">
+        <div class="summary-line">
+          <span>OVERALL PROGRESS</span>
+          <strong id="overallPercent">0%</strong>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="overallBar"></div></div>
+        <div class="summary-foot">
+          <span id="completedCount">0 of 118 done</span>
+          <span id="streakBadge" class="streak-pill" title="Daily study streak">🔥 0d</span>
+        </div>
+        <div class="summary-actions">
+          <button type="button" class="mini-action-btn primary-soft" id="jumpNextUnwatchedBtn" title="Resume or jump to next unwatched lesson">▶ Resume</button>
+          <button type="button" class="mini-action-btn" id="openDashboardBtn" title="View study analytics &amp; JSON backup">📊 Stats</button>
+        </div>
+      </div>
+
+      <div class="search-block">
+        <label class="search-wrap">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="searchInput" type="search" placeholder="Search classes, topics, notes…" autocomplete="off">
+          <kbd>/</kbd>
+        </label>
+        <div class="filter-row" role="group" aria-label="Filter recordings">
+          <button type="button" class="filter-chip active" data-filter="all">All</button>
+          <button type="button" class="filter-chip" data-filter="unwatched">Unwatched</button>
+          <button type="button" class="filter-chip" data-filter="completed">Done</button>
+          <button type="button" class="filter-chip" data-filter="bookmarked">★</button>
+          <button type="button" class="filter-chip" data-filter="notes">✎</button>
+          <button type="button" class="filter-chip" data-filter="recent">🕘 Recent</button>
+        </div>
+        <div class="view-controls-row">
+          <div class="group-segmented" role="group" aria-label="Group recordings">
+            <button type="button" class="seg-btn active" data-group="date">Date</button>
+            <button type="button" class="seg-btn" data-group="topic">Topics</button>
+            <button type="button" class="seg-btn" data-group="playlists">Queues</button>
+          </div>
+          <button type="button" class="sort-toggle" id="sortToggle" title="Toggle sort order">↑ Oldest</button>
+        </div>
+        <div class="search-options-row">
+          <label class="inline-check">
+            <input type="checkbox" id="searchAllSubjects"> Search across all classes
+          </label>
+          <span class="video-count-pill" id="videoCount">118</span>
+        </div>
+      </div>
+
+      <!-- Subject Cards with Per-Class Progress Bars -->
+      <nav class="subject-tabs" id="subjectTabs" aria-label="Choose a class"></nav>
+
+      <!-- Playlist Selector Bar (visible when Queues mode is active) -->
+      <div class="playlist-bar" id="playlistBar" hidden>
+        <select id="playlistSelect" aria-label="Select study playlist"></select>
+        <button type="button" class="mini-action-btn" id="newPlaylistBtn" title="Create a new study queue">+ New</button>
+        <button type="button" class="mini-action-btn" id="deletePlaylistBtn" title="Delete selected queue">🗑</button>
+      </div>
+
+      <div class="recordings-heading">
+        <span id="listSectionTitle">RECORDINGS</span>
+        <span id="recordingsHint">Oldest first</span>
+      </div>
+      <nav class="course-list" id="courseList" aria-label="Class recordings"></nav>
+    </aside>
+
+    <!-- Main Content Panel -->
+    <main class="main-panel">
+      <!-- Compact 54px Topbar -->
+      <header class="topbar glass-bar">
+        <button class="icon-button menu-button" id="openSidebar" aria-label="Open course menu">☰</button>
+        <button class="icon-button theater-button" id="theaterBtn" title="Collapse/expand sidebar (T)" aria-label="Toggle Theater Mode">◧</button>
+
+        <div class="breadcrumb">
+          <span class="crumb-root arabic-crumb" dir="rtl">في سبيل الله</span>
+          <span class="crumb-sep">/</span>
+          <span id="crumbCategory">Lugha Class</span>
+        </div>
+
+        <span class="sync-status-badge" id="topbarSyncBadge" title="Latest recording sync date">
+          <span class="pulse-dot"></span>
+          <span id="topbarSyncText">Last synced: —</span>
+        </span>
+
+        <div class="topbar-right">
+          <div class="timer-widget" id="timerWidget" title="Study focus timer (25 / 15 / 5 min)">
+            <button type="button" class="timer-btn" id="timerToggleBtn" aria-label="Start or pause study timer">▶</button>
+            <span class="timer-display" id="timerDisplay">25:00</span>
+            <button type="button" class="timer-reset-btn" id="timerResetBtn" title="Switch timer duration">↻</button>
+          </div>
+
+          <button type="button" class="topbar-pill subtle theme-toggle-btn" id="themeToggleBtn" title="Switch between Light (Scholarly) and Dark (Purple) mode (L)" aria-label="Toggle Light or Dark mode">
+            <span id="themeToggleIcon">☀</span> <span id="themeToggleLabel">Light</span>
+          </button>
+
+          <button type="button" class="topbar-pill subtle" id="openFeedbackBtn" title="Report a bug or suggest a new idea">
+            <span>💬 Feedback</span>
+          </button>
+
+          <button type="button" class="topbar-pill accent" id="toggleStudyStudioBtn" title="Open Arabic AI Study Studio (S)">
+            <span>Arabic AI</span>
+          </button>
+
+          <button type="button" class="icon-button" id="openShortcutsBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+        </div>
+      </header>
+
+      <div class="workspace-grid" id="workspaceGrid">
+        <!-- Lesson Player & Notes Column -->
+        <section class="lesson-area">
+          <!-- Compact Lesson Header so Video Starts Immediately Above the Fold -->
+          <div class="lesson-heading">
+            <div class="lesson-heading-main">
+              <div class="lesson-title-row">
+                <span class="eyebrow-pill" id="lessonCategory">LUGHA CLASS</span>
+                <span id="lessonMeta" class="lesson-meta"></span>
+                <span class="recent-badge" id="recentBadge" hidden>Recently watched</span>
+              </div>
+              <h1 id="lessonTitle">Loading lesson…</h1>
+              <p id="lessonDescription" class="lesson-description"></p>
+            </div>
+            <div class="lesson-quick-actions">
+              <label class="complete-pill" title="Mark lesson completed (M)">
+                <input id="completeCheckbox" type="checkbox">
+                <span class="checkmark">✓</span>
+                <span>Completed</span>
+              </label>
+              <button type="button" class="chip-action" id="bookmarkBtn" aria-pressed="false" title="Bookmark lesson (B)">
+                <span id="bookmarkIcon">☆</span> <span id="bookmarkLabel">Save</span>
+              </button>
+              <button type="button" class="chip-action" id="addToPlaylistBtn" title="Add to a custom study queue (Q)">
+                + Queue
+              </button>
+              <button type="button" class="chip-action" id="shareLessonBtn" title="Copy direct link to this recording">
+                🔗 Share
+              </button>
+              <button type="button" class="chip-action transcribe-chip" id="openTranscriberBtn" title="Open bilingual English + Arabic class transcriber (C)">
+                🎙 Transcribe
+              </button>
+              <button type="button" class="chip-action ai-chip" id="askAiAboutLessonBtn" title="Explain this lesson with Arabic AI">
+                ✦ AI Explain
+              </button>
+            </div>
+          </div>
+
+          <!-- Maximized Glass Player Card -->
+          <section class="player-card glass-card" id="playerCard" aria-label="Video player">
+            <div class="player-toolbar">
+              <div class="player-label">
+                <span class="live-dot"></span>
+                <span id="playerFooterTitle">Selected lesson</span>
+              </div>
+              <div class="player-toolbar-actions">
+                <button type="button" class="tool-btn" id="showLoginNoticeBtn" title="Sign in to eMahad">🔐 Sign In</button>
+                <button type="button" class="tool-btn" id="reloadFrameBtn" title="Reload video frame">↻ Reload</button>
+                <a class="tool-btn" id="externalLink" href="#" target="_blank" rel="noopener">↗ Original</a>
+                <button type="button" class="tool-btn accent" id="fullscreenBtn" title="Enter full screen (F)">⛶ Full screen</button>
+              </div>
+            </div>
+            <div class="player-frame" id="playerFrame">
+              <iframe id="videoFrame" title="Mahad lesson video" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+              <div class="player-placeholder" id="playerPlaceholder" hidden>
+                <div class="placeholder-icon">▶</div>
+                <h2>Open this lesson on eMahad</h2>
+                <p>Some eMahad recordings may block embedded playback or require signing in first. Open the lesson directly in a new tab.</p>
+                <a id="placeholderLink" class="primary-link" href="#" target="_blank" rel="noopener">Open on eMahad ↗</a>
+              </div>
+            </div>
+          </section>
+
+          <!-- Compact Navigation Bar -->
+          <div class="lesson-controls">
+            <button id="prevBtn" class="nav-button secondary" type="button">← <span>Previous</span></button>
+            <div class="lesson-position" id="lessonPosition">Lesson 1 of 118</div>
+            <button id="nextBtn" class="nav-button primary" type="button"><span>Next lesson</span> →</button>
+          </div>
+
+          <!-- Bilingual Class Transcriber (English + inline Arabic) -->
+          <section class="transcriber-panel glass-card" id="transcriberPanel" aria-label="Bilingual class transcriber">
+            <div class="transcriber-header">
+              <div class="transcriber-title-group">
+                <h2 class="notes-title">🎙 Class Transcriber</h2>
+                <span class="transcriber-lang-badge" title="Transcribes English with Arabic words and phrases in the middle">EN + Arabic</span>
+                <span class="transcriber-engine-badge" id="transcriberEngineBadge">Checking AI…</span>
+                <span class="transcriber-rec-pill" id="transcriberRecPill" hidden>
+                  <span class="rec-dot" aria-hidden="true"></span>
+                  <span id="transcriberRecTimer">00:00</span>
+                </span>
+              </div>
+              <div class="transcriber-header-actions">
+                <span class="notes-status" id="transcriberStatus">Ready</span>
+                <button type="button" class="mini-action-btn" id="toggleTranscriberBodyBtn" aria-expanded="true" title="Expand or collapse transcriber">▾ Hide</button>
+              </div>
+            </div>
+
+            <div class="transcriber-body" id="transcriberBody">
+              <!-- Capture Controls -->
+              <div class="transcriber-controls">
+                <div class="transcriber-capture-group">
+                  <button type="button" class="transcriber-primary-btn" id="captureTabAudioBtn" title="Capture clean audio directly from this browser tab while the recording plays">
+                    🔊 Capture Tab Audio
+                  </button>
+                  <button type="button" class="mini-action-btn" id="transcribeNowBtn" hidden title="Send current audio buffer right now">
+                    ⚡ Transcribe Chunk
+                  </button>
+                  <button type="button" class="mini-action-btn danger-soft" id="stopTranscribeBtn" hidden title="Stop capturing and finish transcribing">
+                    ⏹ Stop
+                  </button>
+                  <label class="mini-action-btn upload-audio-label" title="Upload an audio clip (.mp3, .m4a, .wav, .webm) to transcribe">
+                    📁 Audio File
+                    <input type="file" id="uploadAudioInput" accept="audio/*" hidden>
+                  </label>
+                </div>
+
+                <div class="transcriber-mode-group">
+                  <label class="transcriber-select-wrap" id="chunkIntervalWrap" title="How often to send tab audio chunks to Bilingual AI">
+                    <span>Chunk</span>
+                    <select id="chunkIntervalSelect" aria-label="Chunk interval">
+                      <option value="15">15s</option>
+                      <option value="20" selected>20s</option>
+                      <option value="30">30s</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Live audio level & hint bar -->
+              <div class="transcriber-meter-row" id="transcriberMeterRow" hidden>
+                <span class="meter-label" id="transcriberSourceLabel">Listening…</span>
+                <div class="meter-track" aria-hidden="true">
+                  <div class="meter-fill" id="transcriberLevelFill"></div>
+                </div>
+                <span class="meter-interim" id="transcriberInterimText"></span>
+              </div>
+
+              <p class="transcriber-tip" id="transcriberTip">
+                Tip: Click <strong>Capture Tab Audio</strong> and choose this tab with <strong>Share tab audio</strong> checked to transcribe the eMahad recording directly using free Cloudflare Workers AI — English sentences with Arabic words in the middle are formatted automatically.
+              </p>
+
+              <!-- Search + Actions Toolbar -->
+              <div class="transcriber-toolbar">
+                <div class="transcriber-search-wrap">
+                  <input type="search" id="transcriptSearchInput" placeholder="Search English or Arabic in this transcript…" autocomplete="off">
+                </div>
+                <div class="transcriber-tool-actions">
+                  <button type="button" class="mini-action-btn" id="polishArabicBtn" title="Use free Cloudflare AI to fix Arabic spelling &amp; add harakat in the middle of English sentences">✦ Polish Arabic</button>
+                  <button type="button" class="mini-action-btn" id="pasteTranscriptBtn" title="Paste or import a transcript (text, VTT, or SRT)">📥 Paste</button>
+                  <button type="button" class="mini-action-btn" id="sendToNotesBtn" title="Append this transcript to Study Notes">→ Notes</button>
+                  <button type="button" class="mini-action-btn" id="copyTranscriptBtn" title="Copy transcript text">📋 Copy</button>
+                  <button type="button" class="mini-action-btn" id="exportTranscriptBtn" title="Download transcript as Markdown">⬇ .md</button>
+                  <button type="button" class="mini-action-btn" id="clearTranscriptBtn" title="Clear transcript for this lesson">🗑</button>
+                </div>
+              </div>
+
+              <!-- Paste / Import Box (collapsible) -->
+              <div class="transcriber-paste-box" id="transcriberPasteBox" hidden>
+                <textarea id="transcriberPasteInput" class="notes-textarea" rows="3" placeholder="Paste bilingual English + Arabic text, VTT, or SRT transcript lines here…"></textarea>
+                <div class="transcriber-paste-actions">
+                  <button type="button" class="mini-action-btn" id="insertSampleBilingualBtn" title="Load a sample English + Arabic class excerpt to preview formatting">Try Sample</button>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" class="mini-action-btn" id="cancelPasteTranscriptBtn">Cancel</button>
+                    <button type="button" class="mini-action-btn primary-soft" id="applyPasteTranscriptBtn">Add to Transcript</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Transcript Feed -->
+              <div class="transcript-feed" id="transcriptFeed" aria-live="polite">
+                <div class="transcript-empty" id="transcriptEmpty">
+                  No transcript yet for this recording. Click <strong>Capture Tab Audio</strong> while playing the class, upload an audio clip, or click <strong>Paste</strong>.
+                </div>
+              </div>
+
+              <!-- Extracted Inline Arabic Terms Bar -->
+              <div class="arabic-terms-bar" id="arabicTermsBar" hidden>
+                <div class="arabic-terms-header">
+                  <span class="arabic-terms-label">Detected Arabic Terms (<span id="arabicTermsCount">0</span>) — click any term to ask AI Tutor</span>
+                </div>
+                <div class="arabic-terms-chips" id="arabicTermsChips"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Personal Study Notes & Timestamps -->
+          <section class="notes-panel glass-card" aria-label="Lesson notes">
+            <div class="notes-header">
+              <div class="notes-title-group">
+                <h2 class="notes-title">✎ Study Notes &amp; Timestamps</h2>
+                <span class="notes-status" id="notesStatus">Auto-saved locally</span>
+              </div>
+              <div class="notes-actions">
+                <button type="button" class="mini-action-btn" id="insertTimestampBtn" title="Insert current study timestamp">⏱ + Timestamp</button>
+                <button type="button" class="mini-action-btn" id="toggleArabicBarBtn" title="Toggle Arabic harakat helper">ع Harakat</button>
+                <button type="button" class="mini-action-btn" id="exportNotesBtn" title="Download all notes as Markdown">⬇ Export</button>
+              </div>
+            </div>
+            <div class="harakat-bar" id="harakatBar" hidden>
+              <span class="harakat-label">Insert:</span>
+              <button type="button" class="harakat-key" data-char="َ" title="Fatha">ـَ</button>
+              <button type="button" class="harakat-key" data-char="ُ" title="Damma">ـُ</button>
+              <button type="button" class="harakat-key" data-char="ِ" title="Kasra">ـِ</button>
+              <button type="button" class="harakat-key" data-char="ْ" title="Sukun">ـْ</button>
+              <button type="button" class="harakat-key" data-char="ّ" title="Shadda">ـّ</button>
+              <button type="button" class="harakat-key" data-char="ً" title="Tanwin Fath">ـً</button>
+              <button type="button" class="harakat-key" data-char="ٌ" title="Tanwin Damm">ـٌ</button>
+              <button type="button" class="harakat-key" data-char="ٍ" title="Tanwin Kasr">ـٍ</button>
+              <button type="button" class="harakat-key" data-char="ٰ" title="Alif Khanjariyyah">ـٰ</button>
+              <button type="button" class="harakat-key" data-char="ء" title="Hamza">ء</button>
+              <button type="button" class="harakat-key" data-char="ة" title="Ta Marbuta">ة</button>
+              <button type="button" class="harakat-key" data-char="ى" title="Alif Maqsura">ى</button>
+            </div>
+            <textarea id="lessonNotesInput" class="notes-textarea" rows="4" placeholder="Jot down grammar rules, Arabic vocab, or timestamped takeaways for this recording…"></textarea>
+          </section>
+        </section>
+
+        <!-- Right Slide-Over Drawer: Free Arabic AI Study Studio -->
+        <aside class="study-studio glass-panel" id="studyStudio" aria-label="Arabic AI Study Studio" hidden>
+          <div class="studio-header">
+            <div class="studio-title-wrap">
+              <div>
+                <h2 class="studio-title">Arabic Study Studio</h2>
+                <div class="studio-subtitle" id="aiEngineBadge">Free Built-in + Cloudflare AI</div>
+              </div>
+            </div>
+            <button type="button" class="icon-button" id="closeStudyStudioBtn" aria-label="Close Arabic Study Studio">✕</button>
+          </div>
+
+          <div class="studio-tabs" role="tablist" aria-label="Arabic study tools">
+            <button type="button" class="studio-tab active" role="tab" aria-selected="true" data-studio-tab="tutor">✦ AI Tutor</button>
+            <button type="button" class="studio-tab" role="tab" aria-selected="false" data-studio-tab="sarf">Sarf Verbs</button>
+            <button type="button" class="studio-tab" role="tab" aria-selected="false" data-studio-tab="nahw">Nahw &amp; I'rab</button>
+            <button type="button" class="studio-tab" role="tab" aria-selected="false" data-studio-tab="flashcards">Flashcards</button>
+          </div>
+
+          <!-- Tab 1: AI Tutor -->
+          <div class="studio-pane active" id="pane-tutor" role="tabpanel">
+            <div class="tutor-context-bar" id="tutorContextBar">
+              <span class="context-dot"></span>
+              <span id="tutorContextLabel">Context: Lugha Class</span>
+            </div>
+            <div class="tutor-quick-prompts" id="tutorQuickPrompts">
+              <button type="button" class="prompt-chip" data-prompt="Explain the key Arabic concepts in this lesson simply with vowelized examples.">Explain this lesson</button>
+              <button type="button" class="prompt-chip" data-prompt="Give me 3 practice quiz questions with harakat based on this subject, and hide the answers until the end.">Quiz me (3 Qs)</button>
+              <button type="button" class="prompt-chip" data-prompt="Give me 4 useful Arabic example sentences with harakat, transliteration, and English translation.">Example sentences</button>
+              <button type="button" class="prompt-chip" data-prompt="Break down the I'rab (grammatical analysis) of: ذَهَبَ الطَّالِبُ إِلَى الْمَسْجِدِ">I'rab breakdown</button>
+            </div>
+            <div class="tutor-messages" id="tutorMessages" aria-live="polite"></div>
+            <form class="tutor-form" id="tutorForm">
+              <input type="text" id="tutorInput" placeholder="Ask about Arabic grammar, Sarf, vocab, or I'rab…" autocomplete="off" required>
+              <button type="submit" class="tutor-send-btn" id="tutorSendBtn">Send</button>
+            </form>
+          </div>
+
+          <!-- Tab 2: Sarf Conjugator -->
+          <div class="studio-pane" id="pane-sarf" role="tabpanel" hidden>
+            <div class="sarf-controls">
+              <div class="sarf-presets" id="sarfPresets"></div>
+              <div class="sarf-custom-row">
+                <input type="text" id="sarfRootInput" class="arabic-input" dir="rtl" maxlength="7" placeholder="Root e.g. ك ت ب" aria-label="Three-letter Arabic root">
+                <select id="sarfPatternSelect" aria-label="Verb vowel pattern">
+                  <option value="a-u">فَعَلَ / يَفْعُلُ (a-u)</option>
+                  <option value="a-i">فَعَلَ / يَفْعِلُ (a-i)</option>
+                  <option value="a-a">فَعَلَ / يَفْعَلُ (a-a)</option>
+                  <option value="i-a">فَعِلَ / يَفْعَلُ (i-a)</option>
+                </select>
+                <button type="button" class="mini-action-btn primary" id="sarfGenerateBtn">Conjugate</button>
+              </div>
+              <div class="sarf-tense-tabs">
+                <button type="button" class="tense-btn active" data-tense="past">الماضي Past</button>
+                <button type="button" class="tense-btn" data-tense="present">المضارع Present</button>
+                <button type="button" class="tense-btn" data-tense="imperative">الأمر Command</button>
+                <button type="button" class="tense-btn" data-tense="drill">🎯 Drill</button>
+              </div>
+            </div>
+            <div class="sarf-output" id="sarfOutput"></div>
+          </div>
+
+          <!-- Tab 3: Nahw & I'rab Reference -->
+          <div class="studio-pane" id="pane-nahw" role="tabpanel" hidden>
+            <div class="nahw-search-wrap">
+              <input type="search" id="nahwSearchInput" placeholder="Filter grammar rules (e.g. plural, jumlah, marfu, pronouns)…">
+            </div>
+            <div class="nahw-cards" id="nahwCards"></div>
+          </div>
+
+          <!-- Tab 4: Flashcards & Quiz -->
+          <div class="studio-pane" id="pane-flashcards" role="tabpanel" hidden>
+            <div class="fc-toolbar">
+              <select id="fcDeckSelect" aria-label="Choose flashcard deck">
+                <option value="all">All Subjects</option>
+                <option value="Lugha Class">Lugha Class</option>
+                <option value="Sarf Class">Sarf Class</option>
+                <option value="Nahw Class">Nahw Class</option>
+                <option value="Fiqh Class">Fiqh Class</option>
+                <option value="Custom">My Custom Cards</option>
+              </select>
+              <div class="fc-mode-toggle">
+                <button type="button" class="mini-action-btn active" id="fcModeCardsBtn">Cards</button>
+                <button type="button" class="mini-action-btn" id="fcModeQuizBtn">Quiz</button>
+                <button type="button" class="mini-action-btn" id="fcAddToggleBtn">+ New</button>
+              </div>
+            </div>
+
+            <form class="fc-add-form" id="fcAddForm" hidden>
+              <input type="text" id="fcNewArabic" class="arabic-input" dir="rtl" placeholder="Arabic word/phrase (with harakat)" required>
+              <input type="text" id="fcNewTranslit" placeholder="Transliteration (optional)">
+              <input type="text" id="fcNewMeaning" placeholder="English meaning / grammar rule" required>
+              <div class="fc-add-actions">
+                <button type="submit" class="mini-action-btn primary">Save Card</button>
+                <button type="button" class="mini-action-btn" id="fcCancelAddBtn">Cancel</button>
+              </div>
+            </form>
+
+            <div id="fcCardView">
+              <div class="fc-stats-row">
+                <span id="fcCounter">Card 1 of 10</span>
+                <span id="fcMasteredCount">0 mastered</span>
+              </div>
+              <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flip flashcard">
+                <div class="flashcard-inner">
+                  <div class="flashcard-face flashcard-front">
+                    <span class="fc-deck-tag" id="fcCardTag">Lugha</span>
+                    <div class="fc-arabic" id="fcCardArabic" dir="rtl">كِتَابٌ</div>
+                    <div class="fc-translit" id="fcCardTranslit">kitābun</div>
+                    <div class="fc-tap-hint">Click to reveal meaning</div>
+                  </div>
+                  <div class="flashcard-face flashcard-back">
+                    <span class="fc-deck-tag" id="fcCardTagBack">Lugha</span>
+                    <div class="fc-meaning" id="fcCardMeaning">A book</div>
+                    <div class="fc-example" id="fcCardExample" dir="rtl">هٰذَا كِتَابٌ جَدِيدٌ</div>
+                    <div class="fc-example-en" id="fcCardExampleEn">This is a new book.</div>
+                  </div>
+                </div>
+              </div>
+              <div class="fc-nav-row">
+                <button type="button" class="mini-action-btn" id="fcPrevBtn">← Prev</button>
+                <button type="button" class="mini-action-btn" id="fcStillLearningBtn">Still learning</button>
+                <button type="button" class="mini-action-btn success" id="fcMasteredBtn">✓ Mastered</button>
+                <button type="button" class="mini-action-btn" id="fcNextBtn">Next →</button>
+              </div>
+            </div>
+
+            <div id="fcQuizView" hidden></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <!-- Stats & Backup Modal -->
+  <div class="modal-overlay" id="dashboardModal" role="dialog" aria-modal="true" aria-labelledby="dashboardTitle" hidden>
+    <div class="modal-card glass-card">
+      <div class="modal-header">
+        <h2 id="dashboardTitle">📊 Study Progress &amp; Backup</h2>
+        <button type="button" class="icon-button" data-close-modal="dashboardModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" id="dashboardBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="nav-button secondary" id="exportBackupBtn">⬇ Export Backup JSON</button>
+        <label class="nav-button secondary file-btn">
+          ⬆ Import Backup
+          <input type="file" id="importBackupInput" accept="application/json" hidden>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add to Custom Study Queue / Playlist Modal -->
+  <div class="modal-overlay" id="playlistModal" role="dialog" aria-modal="true" aria-labelledby="playlistModalTitle" hidden>
+    <div class="modal-card compact glass-card">
+      <div class="modal-header">
+        <h2 id="playlistModalTitle">📚 Study Queues &amp; Playlists</h2>
+        <button type="button" class="icon-button" data-close-modal="playlistModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body form-stack">
+        <p class="modal-hint" id="playlistTargetLesson">Add this recording to any study queue:</p>
+        <div id="playlistCheckList" class="playlist-checklist"></div>
+        <form id="createPlaylistForm" class="inline-create-form">
+          <input type="text" id="newPlaylistNameInput" placeholder="New queue (e.g. Midterm Review)…" required>
+          <button type="submit" class="mini-action-btn primary">Create</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Sync Recordings Modal -->
+  <div class="modal-overlay" id="addVideoModal" role="dialog" aria-modal="true" aria-labelledby="addVideoTitle" hidden>
+    <div class="modal-card glass-card">
+      <div class="modal-header">
+        <h2 id="addVideoTitle">+ Add or Sync Recordings</h2>
+        <button type="button" class="icon-button" data-close-modal="addVideoModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-tabs" role="tablist">
+        <button type="button" class="modal-tab active" data-add-tab="single">Single Recording</button>
+        <button type="button" class="modal-tab" data-add-tab="import">🔄 Smart Import (eMahad HTML)</button>
+      </div>
+      <form class="modal-body form-stack" id="addVideoForm">
+        <p class="modal-hint">Add a newer eMahad recording right here. It saves in your browser immediately, and you can export an updated <code>videos.js</code> anytime.</p>
+        <label>
+          <span>Subject / Category</span>
+          <select id="newVideoCategory" required>
+            <option value="Lugha Class">Lugha Class</option>
+            <option value="Sarf Class">Sarf Class</option>
+            <option value="Nahw Class">Nahw Class</option>
+            <option value="Fiqh Class">Fiqh Class</option>
+          </select>
+        </label>
+        <label>
+          <span>Lesson Title</span>
+          <input type="text" id="newVideoTitle" placeholder="e.g. Lesson 14 — Verbs &amp; Pronouns" required>
+        </label>
+        <label>
+          <span>Recording Date</span>
+          <input type="text" id="newVideoDate" placeholder="e.g. Monday, December 14, 2026" required>
+        </label>
+        <label>
+          <span>Recording URL (eMahad link)</span>
+          <input type="url" id="newVideoUrl" placeholder="https://campus.emahad.org/..." required>
+        </label>
+        <div class="form-two-col">
+          <label>
+            <span>Duration (minutes)</span>
+            <input type="number" id="newVideoDuration" min="1" max="300" value="40">
+          </label>
+          <label>
+            <span>Topics / Description</span>
+            <input type="text" id="newVideoDesc" placeholder="Optional key topics">
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="nav-button secondary" id="exportCatalogBtn">⬇ Export videos.js</button>
+          <button type="submit" class="nav-button primary">Add Recording</button>
+        </div>
+      </form>
+      <div class="modal-body form-stack" id="smartImportPane" hidden>
+        <p class="modal-hint">Save any eMahad class tab (<strong>Sarf Class</strong>, <strong>Fiqh Class</strong>, <strong>Lugha Class</strong>, or <strong>Nahw Class</strong>) as HTML, or paste its page source below. All new BigBlueButton recording links will be extracted automatically and duplicates skipped.</p>
+        <label>
+          <span>Class / Subject</span>
+          <select id="importCategory">
+            <option value="auto">Auto-detect from page (bn ID)</option>
+            <option value="Lugha Class">Lugha Class</option>
+            <option value="Sarf Class">Sarf Class</option>
+            <option value="Nahw Class">Nahw Class</option>
+            <option value="Fiqh Class">Fiqh Class</option>
+          </select>
+        </label>
+        <label class="nav-button secondary file-btn" style="justify-content:center">
+          📄 Choose saved eMahad .html file(s)
+          <input type="file" id="importHtmlFile" accept=".html,.htm,text/html" multiple hidden>
+        </label>
+        <label>
+          <span>Or paste eMahad page HTML / links</span>
+          <textarea id="importHtmlText" class="notes-textarea" rows="4" placeholder="Paste HTML or BigBlueButton recording links here…"></textarea>
+        </label>
+        <div id="importResultMsg" class="modal-hint" style="color:#62d6a4;margin:0"></div>
+        <div class="modal-footer">
+          <button type="button" class="nav-button secondary" id="exportCatalogBtn2">⬇ Export videos.js</button>
+          <button type="button" class="nav-button primary" id="runSmartImportBtn">Extract &amp; Import</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feedback & Ideas Modal (routes straight to GitHub Issues for free, with Copy fallback) -->
+  <div class="modal-overlay" id="feedbackModal" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle" hidden>
+    <div class="modal-card glass-card">
+      <div class="modal-header">
+        <h2 id="feedbackTitle">💬 Feedback, Bugs &amp; Feature Ideas</h2>
+        <button type="button" class="icon-button" data-close-modal="feedbackModal" aria-label="Close">✕</button>
+      </div>
+      <form class="modal-body form-stack" id="feedbackForm">
+        <p class="modal-hint">Spotted a bug, a missing recording, or have an idea to make <strong dir="rtl">في سبيل الله</strong> better? Submit it straight to our GitHub Issues board so it reaches the site maintainer.</p>
+        <label>
+          <span>Type</span>
+          <select id="feedbackType" required>
+            <option value="bug">🐞 Bug Report</option>
+            <option value="enhancement">💡 New Feature / Idea</option>
+            <option value="missing-recording">🎥 Missing Recording</option>
+            <option value="feedback">💬 General Feedback</option>
+          </select>
+        </label>
+        <label>
+          <span>Short Summary</span>
+          <input type="text" id="feedbackSummary" placeholder="e.g. Add playback speed notes or Dec 10 Nahw recording" required>
+        </label>
+        <label>
+          <span>Details</span>
+          <textarea id="feedbackDetails" class="notes-textarea" rows="4" placeholder="Describe what happened or what you'd love to see added…" required></textarea>
+        </label>
+        <label class="inline-check" style="flex-direction:row;align-items:center;font-size:11.5px;color:#b5add2">
+          <input type="checkbox" id="feedbackIncludeContext" checked> Include current lesson &amp; browser info (helpful for bug reports)
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="nav-button secondary" id="copyFeedbackBtn">📋 Copy Text</button>
+          <button type="submit" class="nav-button primary">Submit on GitHub Issues ↗</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts Modal -->
+  <div class="modal-overlay" id="shortcutsModal" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle" hidden>
+    <div class="modal-card compact glass-card">
+      <div class="modal-header">
+        <h2 id="shortcutsTitle">⌨ Keyboard Shortcuts</h2>
+        <button type="button" class="icon-button" data-close-modal="shortcutsModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body shortcuts-list">
+        <div class="shortcut-row"><span>Focus search</span><kbd>/</kbd></div>
+        <div class="shortcut-row"><span>Previous / Next recording</span><span><kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd></span></div>
+        <div class="shortcut-row"><span>Mark recording completed</span><kbd>M</kbd></div>
+        <div class="shortcut-row"><span>Bookmark recording</span><kbd>B</kbd></div>
+        <div class="shortcut-row"><span>Add to study queue</span><kbd>Q</kbd></div>
+        <div class="shortcut-row"><span>Toggle fullscreen player</span><kbd>F</kbd></div>
+        <div class="shortcut-row"><span>Toggle Class Transcriber</span><kbd>C</kbd></div>
+        <div class="shortcut-row"><span>Toggle Arabic Study Studio</span><kbd>S</kbd></div>
+        <div class="shortcut-row"><span>Toggle Light / Dark mode</span><kbd>L</kbd></div>
+        <div class="shortcut-row"><span>Collapse / expand sidebar</span><kbd>T</kbd></div>
+        <div class="shortcut-row"><span>Close drawers / modals</span><kbd>Esc</kbd></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div class="mobile-scrim" id="mobileScrim"></div>
+
+  <script src="videos.js"></script>
+  <script src="app.js"></script>
+  <script src="arabic-study.js"></script>
+  <script src="transcriber.js"></script>
+</body>
+</html>
