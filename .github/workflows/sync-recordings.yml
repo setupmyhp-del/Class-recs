@@ -2,8 +2,8 @@ name: Weekly eMahad Recordings Sync
 
 on:
   schedule:
-    # Runs every Sunday at 23:00 UTC (100% free on GitHub Actions)
-    - cron: '0 23 * * 0'
+    # Runs every Monday at 3:00 PM North Carolina time (EST = UTC-5 -> 20:00 UTC; 4:00 PM during EDT)
+    - cron: '0 20 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -14,10 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '24'
 
