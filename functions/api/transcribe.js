@@ -101,14 +101,26 @@ export async function onRequestPost(context) {
     ].join('\n');
 
     try {
-      const result = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: rawText }
-        ],
-        max_tokens: 900,
-        temperature: 0.2
-      });
+      let result;
+      try {
+        result = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: rawText }
+          ],
+          max_tokens: 900,
+          temperature: 0.2
+        });
+      } catch (_) {
+        result = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fp8', {
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: rawText }
+          ],
+          max_tokens: 900,
+          temperature: 0.2
+        });
+      }
       const polished = String(result?.response || result?.result?.response || '').trim();
       if (!polished) {
         return new Response(JSON.stringify({ error: 'No polish result returned.' }), {
