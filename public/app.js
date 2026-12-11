@@ -10,13 +10,14 @@
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[ch]));
 
-  // Storage keys (keep v1 progress key so existing users keep their checkmarks)
   const KEYS = {
     completed: 'mahad-course-player-progress-v1',
     notes: 'mahad-notes-v1',
     bookmarks: 'mahad-bookmarks-v1',
     meta: 'mahad-meta-v1',
-    customVideos: 'mahad-custom-videos-v1'
+    customVideos: 'mahad-custom-videos-v1',
+    playlists: 'mahad-playlists-v1',
+    recent: 'mahad-recent-v1'
   };
 
   function readJSON(key, fallback) {
@@ -34,17 +35,27 @@
   let completed = readJSON(KEYS.completed, {}) || {};
   let notes = readJSON(KEYS.notes, {}) || {};
   let bookmarks = readJSON(KEYS.bookmarks, {}) || {};
-  let meta = readJSON(KEYS.meta, { lastId: null, streak: 0, lastStudyDate: null, loginDismissedDate: null, theater: false }) || {};
+  let meta = readJSON(KEYS.meta, { lastId: null, streak: 0, lastStudyDate: null, emahadSignedIn: false, theater: false }) || {};
   let customVideos = readJSON(KEYS.customVideos, []) || [];
+  let playlists = readJSON(KEYS.playlists, [
+    { id: 'pl-revision', name: 'Focus Queue / Revision', items: [] }
+  ]);
+  if (!Array.isArray(playlists) || !playlists.length) {
+    playlists = [{ id: 'pl-revision', name: 'Focus Queue / Revision', items: [] }];
+  }
+  let recentIds = readJSON(KEYS.recent, []) || [];
 
   let sortAsc = true;
   let activeFilter = 'all';
+  let activeGroupMode = 'date'; // 'date' | 'topic' | 'playlists'
+  let activePlaylistId = playlists[0].id;
   let searchTerm = '';
   let searchAllSubjects = false;
   let videos = [];
   let categories = [];
   let selectedId = null;
   let activeCategory = 'Lugha Class';
+  let lessonStartedAt = Date.now();
 
   function rebuildCatalog() {
     const merged = [...data.videos, ...customVideos];
@@ -66,7 +77,6 @@
     : videos[0]?.id;
   activeCategory = (videos.find(v => String(v.id) === String(selectedId))?.category) || categories[0] || 'Uncategorized';
 
-  const currentIndex = () => videos.findIndex(v => String(v.id) === String(selectedId));
   const countCompleted = list => list.filter(v => completed[v.id]).length;
 
   // Toast helper
@@ -103,22 +113,62 @@
     const pct = total ? Math.round((done / total) * 100) : 0;
     $('overallPercent').textContent = pct + '%';
     $('overallBar').style.width = pct + '%';
-    $('completedCount').textContent = `${done} of ${total} completed`;
-    $('videoCount').textContent = `${total} videos`;
+    $('completedCount').textContent = `${done} of ${total} done`;
+    $('videoCount').textContent = String(total);
     $('streakBadge').textContent = `🔥 ${meta.streak || 0}d`;
   }
 
+  // Smart topic/module classifier for "Topics" grouping mode
+  function inferTopicModule(video) {
+    const text = `${video.title || ''} ${video.description || ''}`;
+    const lessonNum = text.match(/lesson\s*(\d+)/i);
+    if (lessonNum) return `Lesson ${lessonNum[1]}`;
+    if (/اَلدَّرْسُ/.test(video.title || '')) return 'Madinah Arabic Lessons';
+    if (/exercise|drill|practice/i.test(text)) return 'Exercises & Practice';
+    if (/revision|review|mid-?term|assessment|exam|quiz/i.test(text)) return 'Revision & Assessments';
+    if (/jumlah|i'rab|huroof|masdar|voice|ma'loom|majhool/i.test(text)) return 'Core Grammar Modules';
+    const d = Date.parse(video.date || '');
+    if (!Number.isNaN(d)) {
+      return new Date(d).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    }
+    return 'General Sessions';
+  }
+
+  function getActivePlaylist() {
+    return playlists.find(p => p.id === activePlaylistId) || playlists[0];
+  }
+
   function matchesFilters(v) {
-    if (!searchAllSubjects && (v.category || 'Uncategorized') !== activeCategory) return false;
+    if (activeGroupMode !== 'playlists' && !searchAllSubjects && (v.category || 'Uncategorized') !== activeCategory) {
+      return false;
+    }
     if (activeFilter === 'unwatched' && completed[v.id]) return false;
     if (activeFilter === 'completed' && !completed[v.id]) return false;
     if (activeFilter === 'bookmarked' && !bookmarks[v.id]) return false;
     if (activeFilter === 'notes' && !(notes[v.id] && notes[v.id].trim())) return false;
+    if (activeFilter === 'recent' && !recentIds.includes(String(v.id))) return false;
     if (searchTerm) {
       const hay = `${v.title || ''} ${v.description || ''} ${v.date || ''} ${v.category || ''} ${notes[v.id] || ''}`.toLowerCase();
       if (!hay.includes(searchTerm)) return false;
     }
     return true;
+  }
+
+  function getVisibleList() {
+    if (activeGroupMode === 'playlists') {
+      const pl = getActivePlaylist();
+      const ids = (pl?.items || []).map(String);
+      const list = ids
+        .map(id => videos.find(v => String(v.id) === id))
+        .filter(Boolean)
+        .filter(matchesFilters);
+      return list;
+    }
+    let list = videos.filter(matchesFilters);
+    if (activeFilter === 'recent') {
+      list.sort((a, b) => recentIds.indexOf(String(a.id)) - recentIds.indexOf(String(b.id)));
+    }
+    return list;
   }
 
   function renderTabs() {
@@ -127,19 +177,28 @@
     categories.forEach(category => {
       const list = videos.filter(v => (v.category || 'Uncategorized') === category);
       const done = countCompleted(list);
+      const pct = list.length ? Math.round((done / list.length) * 100) : 0;
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'subject-tab' + (category === activeCategory ? ' active' : '');
+      button.className = 'subject-tab' + (category === activeCategory && activeGroupMode !== 'playlists' ? ' active' : '');
       button.setAttribute('aria-pressed', String(category === activeCategory));
-      button.innerHTML = `<span class="subject-tab-name">${esc(category)}</span><span class="subject-tab-count">${done}/${list.length}</span>`;
+      button.innerHTML = `
+        <div class="subject-tab-top">
+          <span class="subject-tab-name">${esc(category.replace(/\s+Class$/i, ''))}</span>
+          <span class="subject-tab-count">${done}/${list.length}</span>
+        </div>
+        <div class="subject-mini-bar"><div class="subject-mini-fill" style="width:${pct}%"></div></div>
+      `;
+      button.title = `${category}: ${done} of ${list.length} completed (${pct}%)`;
       button.addEventListener('click', () => {
         activeCategory = category;
+        if (activeGroupMode === 'playlists') setGroupMode('date');
         if (searchAllSubjects) {
           searchAllSubjects = false;
           $('searchAllSubjects').checked = false;
         }
         renderList();
-        const firstVisible = videos.find(matchesFilters);
+        const firstVisible = getVisibleList()[0];
         if (firstVisible && String(firstVisible.id) !== String(selectedId)) {
           selectVideo(firstVisible.id);
         }
@@ -148,48 +207,81 @@
     });
   }
 
+  function renderPlaylistBar() {
+    const bar = $('playlistBar');
+    bar.hidden = activeGroupMode !== 'playlists';
+    const sel = $('playlistSelect');
+    sel.innerHTML = playlists.map(p => `<option value="${esc(p.id)}" ${p.id === activePlaylistId ? 'selected' : ''}>${esc(p.name)} (${p.items.length})</option>`).join('');
+  }
+
+  function createVideoRow(video) {
+    const btn = document.createElement('button');
+    const isCompleted = !!completed[video.id];
+    const isBookmarked = !!bookmarks[video.id];
+    const hasNote = !!(notes[video.id] && notes[video.id].trim());
+    const isRecent = recentIds.slice(0, 5).includes(String(video.id));
+    btn.className = 'video-item' + (String(video.id) === String(selectedId) ? ' active' : '') + (isCompleted ? ' completed' : '');
+    btn.type = 'button';
+    btn.dataset.id = video.id;
+
+    const dateLabel = video.date || video.title || 'Undated recording';
+    const subText = (video.title && video.title !== video.category && video.title !== dateLabel)
+      ? video.title
+      : ((searchAllSubjects || activeGroupMode === 'playlists') ? video.category : (video.durationMinutes ? `${video.durationMinutes} min` : ''));
+
+    const badges = [
+      isRecent ? '<span class="badge-recent" title="Recently watched">●</span>' : '',
+      isBookmarked ? '<span class="badge-star" title="Bookmarked">★</span>' : '',
+      hasNote ? '<span class="badge-note" title="Has notes">✎</span>' : '',
+      video.durationMinutes ? `<span>${video.durationMinutes}m</span>` : ''
+    ].filter(Boolean).join('');
+
+    btn.innerHTML = `
+      <span class="item-state">${isCompleted ? '✓' : ''}</span>
+      <span class="item-body">
+        <span class="item-title">${esc(dateLabel)}</span>
+        ${subText ? `<span class="item-sub">${esc(subText)}</span>` : ''}
+      </span>
+      <span class="item-badges">${badges}</span>
+    `;
+    btn.title = `${dateLabel}${video.title ? ' — ' + video.title : ''}`;
+    btn.addEventListener('click', () => selectVideo(video.id));
+    return btn;
+  }
+
   function renderList() {
     const host = $('courseList');
     host.innerHTML = '';
-    const items = videos.filter(matchesFilters);
-    $('recordingsHint').textContent = `${items.length} shown • ${sortAsc ? 'Oldest first' : 'Newest first'}`;
+    const items = getVisibleList();
+    renderPlaylistBar();
+
+    $('listSectionTitle').textContent = activeGroupMode === 'playlists'
+      ? (getActivePlaylist()?.name || 'QUEUE').toUpperCase()
+      : (activeGroupMode === 'topic' ? 'BY TOPIC' : 'RECORDINGS');
+    $('recordingsHint').textContent = `${items.length} shown`;
 
     if (!items.length) {
-      host.innerHTML = '<div class="empty-list">No recordings match your current filter or search. Try switching filters or enabling "Search all subjects".</div>';
-    } else {
-      items.forEach(video => {
-        const btn = document.createElement('button');
-        const isCompleted = !!completed[video.id];
-        const isBookmarked = !!bookmarks[video.id];
-        const hasNote = !!(notes[video.id] && notes[video.id].trim());
-        btn.className = 'video-item' + (String(video.id) === String(selectedId) ? ' active' : '') + (isCompleted ? ' completed' : '');
-        btn.type = 'button';
-        btn.dataset.id = video.id;
-
-        const dateLabel = video.date || video.title || 'Undated recording';
-        const subText = (video.title && video.title !== video.category && video.title !== dateLabel)
-          ? video.title
-          : (searchAllSubjects ? video.category : (video.durationMinutes ? `${video.durationMinutes} min` : ''));
-
-        const badges = [
-          isBookmarked ? '<span class="badge-star" title="Bookmarked">★</span>' : '',
-          hasNote ? '<span class="badge-note" title="Has notes">✎</span>' : '',
-          video.durationMinutes ? `<span>${video.durationMinutes}m</span>` : ''
-        ].filter(Boolean).join('');
-
-        btn.innerHTML = `
-          <span class="item-state">${isCompleted ? '✓' : ''}</span>
-          <span class="item-body">
-            <span class="item-title">${esc(dateLabel)}</span>
-            ${subText ? `<span class="item-sub">${esc(subText)}</span>` : ''}
-          </span>
-          <span class="item-badges">${badges}</span>
-        `;
-        btn.title = `${dateLabel}${video.title ? ' — ' + video.title : ''}`;
-        btn.addEventListener('click', () => selectVideo(video.id));
-        host.appendChild(btn);
+      host.innerHTML = activeGroupMode === 'playlists'
+        ? '<div class="empty-list">This study queue is empty. Click <strong>+ Queue</strong> on any lesson to add recordings here.</div>'
+        : '<div class="empty-list">No recordings match your current filter or search.</div>';
+    } else if (activeGroupMode === 'topic') {
+      const groups = new Map();
+      items.forEach(v => {
+        const g = inferTopicModule(v);
+        if (!groups.has(g)) groups.set(g, []);
+        groups.get(g).push(v);
       });
+      groups.forEach((groupItems, groupName) => {
+        const hdr = document.createElement('div');
+        hdr.className = 'group-header';
+        hdr.innerHTML = `<span>${esc(groupName)}</span><span>${countCompleted(groupItems)}/${groupItems.length}</span>`;
+        host.appendChild(hdr);
+        groupItems.forEach(v => host.appendChild(createVideoRow(v)));
+      });
+    } else {
+      items.forEach(v => host.appendChild(createVideoRow(v)));
     }
+
     renderTabs();
     updateProgress();
   }
@@ -200,14 +292,29 @@
     btn.classList.toggle('bookmarked', isSaved);
     btn.setAttribute('aria-pressed', String(isSaved));
     $('bookmarkIcon').textContent = isSaved ? '★' : '☆';
-    $('bookmarkLabel').textContent = isSaved ? 'Bookmarked' : 'Bookmark';
+    $('bookmarkLabel').textContent = isSaved ? 'Saved' : 'Save';
+  }
+
+  function getNavList() {
+    const visible = getVisibleList();
+    if (visible.some(v => String(v.id) === String(selectedId))) return visible;
+    return videos;
   }
 
   function selectVideo(id) {
     const video = videos.find(v => String(v.id) === String(id));
     if (!video) return;
     selectedId = video.id;
-    activeCategory = video.category || 'Uncategorized';
+    lessonStartedAt = Date.now();
+    if (activeGroupMode !== 'playlists') {
+      activeCategory = video.category || 'Uncategorized';
+    }
+
+    // Track recently watched
+    const wasRecent = recentIds.includes(String(video.id));
+    recentIds = [String(video.id), ...recentIds.filter(x => x !== String(video.id))].slice(0, 20);
+    writeJSON(KEYS.recent, recentIds);
+
     meta.lastId = video.id;
     writeJSON(KEYS.meta, meta);
 
@@ -217,7 +324,8 @@
     const details = [video.date, video.durationMinutes ? `${video.durationMinutes} min` : null].filter(Boolean);
     $('lessonMeta').textContent = details.join('  •  ');
     $('lessonDescription').textContent = video.description || '';
-    $('playerFooterTitle').textContent = video.title || 'Selected lesson';
+    $('recentBadge').hidden = !wasRecent;
+    $('playerFooterTitle').textContent = `${video.category || ''} — ${video.title || 'Selected lesson'}`;
     $('externalLink').href = video.url;
     $('placeholderLink').href = video.url;
 
@@ -229,14 +337,14 @@
     $('completeCheckbox').checked = !!completed[video.id];
     updateBookmarkUI(video.id);
 
-    // Load lesson notes
     $('lessonNotesInput').value = notes[video.id] || '';
     $('notesStatus').textContent = notes[video.id] ? 'Saved on this device' : 'Auto-saved locally';
 
-    const index = currentIndex();
-    $('lessonPosition').textContent = `Lesson ${index + 1} of ${videos.length}`;
+    const navList = getNavList();
+    const index = navList.findIndex(v => String(v.id) === String(selectedId));
+    $('lessonPosition').textContent = `Recording ${index + 1} of ${navList.length}`;
     $('prevBtn').disabled = index <= 0;
-    $('nextBtn').disabled = index >= videos.length - 1;
+    $('nextBtn').disabled = index < 0 || index >= navList.length - 1;
 
     renderList();
     const active = document.querySelector('.video-item.active');
@@ -250,7 +358,7 @@
     if (value) {
       completed[selectedId] = true;
       touchStudyStreak();
-      showToast('Lesson marked completed ✓');
+      showToast('Marked completed ✓');
     } else {
       delete completed[selectedId];
     }
@@ -263,10 +371,10 @@
     if (!selectedId) return;
     if (bookmarks[selectedId]) {
       delete bookmarks[selectedId];
-      showToast('Removed from bookmarks');
+      showToast('Removed from saved');
     } else {
       bookmarks[selectedId] = true;
-      showToast('Lesson bookmarked ★');
+      showToast('Saved to bookmarks ★');
     }
     writeJSON(KEYS.bookmarks, bookmarks);
     updateBookmarkUI(selectedId);
@@ -274,11 +382,97 @@
   }
 
   function move(delta) {
-    const next = currentIndex() + delta;
-    if (next >= 0 && next < videos.length) selectVideo(videos[next].id);
+    const navList = getNavList();
+    const idx = navList.findIndex(v => String(v.id) === String(selectedId));
+    const next = idx + delta;
+    if (next >= 0 && next < navList.length) selectVideo(navList[next].id);
   }
 
-  // Notes auto-save & Arabic Harakat helper
+  function setGroupMode(mode) {
+    activeGroupMode = mode;
+    document.querySelectorAll('[data-group]').forEach(b => {
+      b.classList.toggle('active', b.dataset.group === mode);
+    });
+    renderList();
+  }
+
+  document.querySelectorAll('[data-group]').forEach(btn => {
+    btn.addEventListener('click', () => setGroupMode(btn.dataset.group));
+  });
+
+  // Custom Study Queues / Playlists
+  $('playlistSelect')?.addEventListener('change', e => {
+    activePlaylistId = e.target.value;
+    renderList();
+  });
+
+  $('newPlaylistBtn')?.addEventListener('click', () => {
+    openPlaylistModal();
+    setTimeout(() => $('newPlaylistNameInput')?.focus(), 60);
+  });
+
+  $('deletePlaylistBtn')?.addEventListener('click', () => {
+    if (playlists.length <= 1) {
+      showToast('Keep at least one study queue.');
+      return;
+    }
+    playlists = playlists.filter(p => p.id !== activePlaylistId);
+    activePlaylistId = playlists[0].id;
+    writeJSON(KEYS.playlists, playlists);
+    renderList();
+    showToast('Study queue deleted');
+  });
+
+  function openPlaylistModal() {
+    const vid = videos.find(v => String(v.id) === String(selectedId));
+    $('playlistTargetLesson').textContent = vid ? `Add "${vid.title}" (${vid.date || vid.category}) to queues:` : 'Manage your study queues:';
+    const host = $('playlistCheckList');
+    host.innerHTML = '';
+    playlists.forEach(pl => {
+      const checked = pl.items.map(String).includes(String(selectedId));
+      const row = document.createElement('label');
+      row.className = 'playlist-check-row';
+      row.innerHTML = `
+        <span class="playlist-check-left">
+          <input type="checkbox" ${checked ? 'checked' : ''}>
+          <span>${esc(pl.name)}</span>
+        </span>
+        <span style="font-size:10.5px;color:#9c93be">${pl.items.length} items</span>
+      `;
+      row.querySelector('input').addEventListener('change', e => {
+        const sid = String(selectedId);
+        if (e.target.checked) {
+          if (!pl.items.map(String).includes(sid)) pl.items.push(sid);
+          showToast(`Added to "${pl.name}"`);
+        } else {
+          pl.items = pl.items.filter(x => String(x) !== sid);
+          showToast(`Removed from "${pl.name}"`);
+        }
+        writeJSON(KEYS.playlists, playlists);
+        renderList();
+        openPlaylistModal();
+      });
+      host.appendChild(row);
+    });
+    openModal('playlistModal');
+  }
+
+  $('addToPlaylistBtn')?.addEventListener('click', openPlaylistModal);
+  $('createPlaylistForm')?.addEventListener('submit', e => {
+    e.preventDefault();
+    const name = $('newPlaylistNameInput').value.trim();
+    if (!name) return;
+    const newPl = { id: 'pl-' + Date.now(), name, items: selectedId ? [String(selectedId)] : [] };
+    playlists.push(newPl);
+    activePlaylistId = newPl.id;
+    writeJSON(KEYS.playlists, playlists);
+    $('newPlaylistNameInput').value = '';
+    renderList();
+    openPlaylistModal();
+    showToast(`Created queue "${name}"`);
+  });
+
+  // Notes auto-save, Timestamp helper, Arabic Harakat bar, Export
   let noteSaveTimer = null;
   $('lessonNotesInput').addEventListener('input', e => {
     const val = e.target.value;
@@ -291,6 +485,20 @@
       $('notesStatus').textContent = 'Saved ✓';
       renderList();
     }, 350);
+  });
+
+  $('insertTimestampBtn')?.addEventListener('click', () => {
+    const elapsedSec = Math.max(0, Math.floor((Date.now() - lessonStartedAt) / 1000));
+    const mm = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+    const ss = String(elapsedSec % 60).padStart(2, '0');
+    const stamp = `[${mm}:${ss}] `;
+    const ta = $('lessonNotesInput');
+    const start = ta.selectionStart ?? ta.value.length;
+    const prefix = start > 0 && ta.value[start - 1] !== '\n' ? '\n' : '';
+    ta.value = ta.value.slice(0, start) + prefix + stamp + ta.value.slice(start);
+    ta.focus();
+    ta.selectionStart = ta.selectionEnd = start + prefix.length + stamp.length;
+    ta.dispatchEvent(new Event('input'));
   });
 
   $('toggleArabicBarBtn').addEventListener('click', () => {
@@ -311,7 +519,7 @@
   });
 
   $('exportNotesBtn').addEventListener('click', () => {
-    const lines = ['# Mahad Course Notes', ''];
+    const lines = ['# Mahad Course Study Notes', ''];
     videos.forEach(v => {
       if (notes[v.id] && notes[v.id].trim()) {
         lines.push(`## ${v.category} — ${v.title} (${v.date || ''})`);
@@ -336,7 +544,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  // Filter chips, sort, and search
+  // Filter chips, sort, search
   document.querySelectorAll('.filter-chip').forEach(chip => {
     chip.addEventListener('click', () => {
       document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
@@ -358,11 +566,9 @@
 
   $('sortToggle').addEventListener('click', () => {
     sortAsc = !sortAsc;
-    $('sortToggle').textContent = sortAsc ? '↑ Oldest first' : '↓ Newest first';
+    $('sortToggle').textContent = sortAsc ? '↑ Oldest' : '↓ Newest';
     rebuildCatalog();
     renderList();
-    const index = currentIndex();
-    $('lessonPosition').textContent = `Lesson ${index + 1} of ${videos.length}`;
   });
 
   $('jumpNextUnwatchedBtn').addEventListener('click', () => {
@@ -370,14 +576,14 @@
     const anyUnwatched = inSubject || videos.find(v => !completed[v.id]);
     if (anyUnwatched) {
       selectVideo(anyUnwatched.id);
-      showToast(`Jumped to next unwatched lesson`);
+      showToast('Resuming next unwatched lesson');
     } else {
-      showToast('All lessons are completed! MashaAllah!');
+      showToast('All lessons completed! MashaAllah!');
     }
   });
 
-  // Study Pomodoro Timer (25m focus / 5m break)
-  let timerModes = [25 * 60, 15 * 60, 5 * 60];
+  // Study Pomodoro Timer
+  const timerModes = [25 * 60, 15 * 60, 5 * 60];
   let timerModeIdx = 0;
   let timerSeconds = timerModes[0];
   let timerRunning = false;
@@ -399,7 +605,7 @@
       osc.type = 'sine';
       osc.frequency.setValueAtTime(587.33, ctx.currentTime);
       osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.25);
-      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.setValueAtTime(0.14, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -421,7 +627,7 @@
           timerRunning = false;
           renderTimer();
           playChime();
-          showToast('Study timer finished! Great focus.');
+          showToast('Focus session complete!');
         }
       }, 1000);
     } else {
@@ -436,20 +642,18 @@
     timerModeIdx = (timerModeIdx + 1) % timerModes.length;
     timerSeconds = timerModes[timerModeIdx];
     renderTimer();
-    showToast(`Timer set to ${timerSeconds / 60} minutes`);
+    showToast(`Timer set to ${timerSeconds / 60} min`);
   });
   renderTimer();
 
-  // Dashboard & Backup Modal
+  // Modals & Stats Dashboard + Full JSON Export/Import
   function openModal(id) { $(id).hidden = false; }
   function closeModal(id) { $(id).hidden = true; }
   document.querySelectorAll('[data-close-modal]').forEach(btn => {
     btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
   });
   document.querySelectorAll('.modal-overlay').forEach(overlay => {
-    overlay.addEventListener('click', e => {
-      if (e.target === overlay) overlay.hidden = true;
-    });
+    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.hidden = true; });
   });
 
   $('openDashboardBtn').addEventListener('click', () => {
@@ -473,11 +677,13 @@
 
     $('dashboardBody').innerHTML = `
       <div class="stat-grid">
-        <div class="stat-box"><div class="stat-num">${done}/${videos.length}</div><div class="stat-label">Lessons Done</div></div>
+        <div class="stat-box"><div class="stat-num">${done}/${videos.length}</div><div class="stat-label">Completed</div></div>
         <div class="stat-box"><div class="stat-num">${hours}h</div><div class="stat-label">Watched</div></div>
-        <div class="stat-box"><div class="stat-num">🔥 ${meta.streak || 0}d</div><div class="stat-label">Study Streak</div></div>
+        <div class="stat-box"><div class="stat-num">🔥 ${meta.streak || 0}d</div><div class="stat-label">Streak</div></div>
       </div>
-      <div style="margin-bottom:14px;font-size:12px;color:#9ba3b4">★ ${bookmarksCount} bookmarked lessons &nbsp;•&nbsp; ✎ ${notesCount} lessons with notes</div>
+      <div style="margin-bottom:13px;font-size:11.5px;color:#b5add2">
+        ★ ${bookmarksCount} saved &nbsp;•&nbsp; ✎ ${notesCount} notes &nbsp;•&nbsp; 📚 ${playlists.length} study queue(s)
+      </div>
       ${subjectRows}
     `;
     openModal('dashboardModal');
@@ -490,12 +696,14 @@
       notes,
       bookmarks,
       meta,
+      playlists,
+      recentIds,
       customVideos,
       customFlashcards: readJSON('mahad-custom-flashcards-v1', []),
       masteredFlashcards: readJSON('mahad-mastered-flashcards-v1', {})
     };
     downloadFile(`mahad-backup-${todayKey()}.json`, JSON.stringify(payload, null, 2), 'application/json');
-    showToast('Backup JSON downloaded');
+    showToast('Full JSON backup downloaded');
   });
 
   $('importBackupInput').addEventListener('change', e => {
@@ -509,13 +717,15 @@
         if (parsed.notes) { notes = parsed.notes; writeJSON(KEYS.notes, notes); }
         if (parsed.bookmarks) { bookmarks = parsed.bookmarks; writeJSON(KEYS.bookmarks, bookmarks); }
         if (parsed.meta) { meta = { ...meta, ...parsed.meta }; writeJSON(KEYS.meta, meta); }
+        if (Array.isArray(parsed.playlists) && parsed.playlists.length) { playlists = parsed.playlists; activePlaylistId = playlists[0].id; writeJSON(KEYS.playlists, playlists); }
+        if (Array.isArray(parsed.recentIds)) { recentIds = parsed.recentIds; writeJSON(KEYS.recent, recentIds); }
         if (Array.isArray(parsed.customVideos)) { customVideos = parsed.customVideos; writeJSON(KEYS.customVideos, customVideos); }
         if (Array.isArray(parsed.customFlashcards)) writeJSON('mahad-custom-flashcards-v1', parsed.customFlashcards);
         if (parsed.masteredFlashcards) writeJSON('mahad-mastered-flashcards-v1', parsed.masteredFlashcards);
         rebuildCatalog();
         selectVideo(selectedId || videos[0]?.id);
         closeModal('dashboardModal');
-        showToast('Backup restored successfully ✓');
+        showToast('Backup restored ✓');
       } catch (_) {
         showToast('Invalid backup JSON file');
       }
@@ -524,7 +734,7 @@
     e.target.value = '';
   });
 
-  // Add Custom Recording Modal
+  // Add / Smart Import Recordings Modal
   $('openAddVideoBtn').addEventListener('click', () => openModal('addVideoModal'));
   $('addVideoForm').addEventListener('submit', e => {
     e.preventDefault();
@@ -543,19 +753,17 @@
     selectVideo(newVid.id);
     e.target.reset();
     closeModal('addVideoModal');
-    showToast('Recording added to your library ✓');
+    showToast('Recording added ✓');
   });
-
-  $('exportCatalogBtn').addEventListener('click', exportUpdatedCatalog);
-  $('exportCatalogBtn2')?.addEventListener('click', exportUpdatedCatalog);
 
   function exportUpdatedCatalog() {
     const updated = { ...data, videos: [...data.videos, ...customVideos] };
     downloadFile('videos.js', 'window.MAHAD_LIBRARY = ' + JSON.stringify(updated) + ';\n', 'application/javascript');
     showToast('Updated videos.js downloaded');
   }
+  $('exportCatalogBtn').addEventListener('click', exportUpdatedCatalog);
+  $('exportCatalogBtn2')?.addEventListener('click', exportUpdatedCatalog);
 
-  // Modal tab switching (Single Recording vs Smart Import from eMahad HTML)
   document.querySelectorAll('[data-add-tab]').forEach(tab => {
     tab.addEventListener('click', () => {
       document.querySelectorAll('[data-add-tab]').forEach(t => t.classList.remove('active'));
@@ -567,7 +775,6 @@
   });
 
   const BN_TO_CATEGORY = { '1890': 'Sarf Class', '1892': 'Nahw Class', '1893': 'Fiqh Class', '1894': 'Lugha Class' };
-
   function extractRecordingsFromRawHtml(rawHtml, forcedCategory) {
     const existingIds = new Set(videos.map(v => String(v.id)));
     const added = [];
@@ -586,7 +793,6 @@
       const detectedCat = (forcedCategory && forcedCategory !== 'auto')
         ? forcedCategory
         : (bnMatch && BN_TO_CATEGORY[bnMatch[1]]) || activeCategory || 'Lugha Class';
-
       const snippet = rawHtml.slice(Math.max(0, m.index - 1000), Math.min(rawHtml.length, m.index + 1000));
       const dateMatch = snippet.match(/\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s+[A-Z][a-z]+\s+\d{1,2},\s+\d{4}\b/);
       const durMatch = snippet.match(/(\d{1,3})\s*(?:min|minutes)/i);
@@ -606,7 +812,7 @@
 
   function applyImportedRecordings(newItems) {
     if (!newItems.length) {
-      $('importResultMsg').textContent = 'No brand-new recordings found (all links were already in your library or none matched).';
+      $('importResultMsg').textContent = 'No brand-new recordings found (all links were already in your library).';
       return;
     }
     customVideos.push(...newItems);
@@ -623,8 +829,7 @@
     if (!files.length) return;
     let combined = '';
     for (const f of files) combined += '\n' + (await f.text());
-    const items = extractRecordingsFromRawHtml(combined, $('importCategory').value);
-    applyImportedRecordings(items);
+    applyImportedRecordings(extractRecordingsFromRawHtml(combined, $('importCategory').value));
     e.target.value = '';
   });
 
@@ -634,12 +839,11 @@
       $('importResultMsg').textContent = 'Paste eMahad HTML or choose a saved .html file first.';
       return;
     }
-    const items = extractRecordingsFromRawHtml(raw, $('importCategory').value);
-    applyImportedRecordings(items);
+    applyImportedRecordings(extractRecordingsFromRawHtml(raw, $('importCategory').value));
     $('importHtmlText').value = '';
   });
 
-  // One-time eMahad Login Popup (campus.emahad.org sets X-Frame-Options: sameorigin, so we use a centered popup window + auto-reload)
+  // One-time eMahad Login Popup
   const loginNotice = $('loginNotice');
   const loginPopupStatus = $('loginPopupStatus');
   let loginPopupPoll = null;
@@ -657,17 +861,14 @@
         frame.src = '';
         setTimeout(() => { frame.src = url; }, 80);
       }
-      showToast('Welcome back! Loading your lesson video…');
+      showToast('Signed in! Loading lesson video…');
     }
   }
 
-  if (!meta.emahadSignedIn) {
-    loginNotice.hidden = false;
-  }
+  if (!meta.emahadSignedIn) loginNotice.hidden = false;
 
   $('openEmahadPopupBtn')?.addEventListener('click', () => {
-    const w = 480;
-    const h = 660;
+    const w = 480, h = 660;
     const left = Math.max(0, Math.round((window.screen.width - w) / 2));
     const top = Math.max(0, Math.round((window.screen.height - h) / 2));
     const popup = window.open(
@@ -675,18 +876,15 @@
       'emahadLoginPopup',
       `width=${w},height=${h},left=${left},top=${top},menubar=no,toolbar=no,location=yes,status=no,resizable=yes,scrollbars=yes`
     );
-
     if (!popup || popup.closed) {
       window.open('https://campus.emahad.org/login/index.php', '_blank', 'noopener');
       loginPopupStatus.classList.add('waiting');
       loginPopupStatus.textContent = 'Opened eMahad Campus in a new tab. Once signed in, click "Continue to videos" below.';
       return;
     }
-
     popup.focus();
     loginPopupStatus.classList.add('waiting');
     loginPopupStatus.textContent = 'Sign in inside the eMahad popup window, then close it — your video will reload automatically.';
-
     clearInterval(loginPopupPoll);
     loginPopupPoll = setInterval(() => {
       if (popup.closed) {
@@ -697,18 +895,14 @@
     }, 500);
   });
 
-  $('loginContinue').addEventListener('click', () => {
-    clearInterval(loginPopupPoll);
-    finishLoginFlow(false);
-  });
-
+  $('loginContinue').addEventListener('click', () => { clearInterval(loginPopupPoll); finishLoginFlow(false); });
   $('showLoginNoticeBtn').addEventListener('click', () => {
     loginPopupStatus.classList.remove('waiting');
     loginPopupStatus.textContent = 'Click below to open the eMahad sign-in window right over this page. Once you sign in and close it, your video loads automatically.';
     loginNotice.hidden = false;
   });
 
-  // Theater Mode & Sidebar controls
+  // Theater Mode & Mobile Sidebar
   function setTheater(val) {
     meta.theater = !!val;
     $('appShell').classList.toggle('theater', meta.theater);
@@ -723,21 +917,8 @@
   $('closeSidebar').addEventListener('click', closeMobileSidebar);
   $('mobileScrim').addEventListener('click', closeMobileSidebar);
 
-  // Player controls
-  $('completeCheckbox').addEventListener('change', e => markCompleted(e.target.checked));
-  $('bookmarkBtn').addEventListener('click', toggleBookmark);
-  $('prevBtn').addEventListener('click', () => move(-1));
-  $('nextBtn').addEventListener('click', () => move(1));
-  $('reloadFrameBtn').addEventListener('click', () => {
-    const frame = $('videoFrame');
-    if (frame.src) {
-      const url = frame.src;
-      frame.src = '';
-      setTimeout(() => { frame.src = url; }, 60);
-      showToast('Reloading lesson player…');
-    }
-  });
-  $('fullscreenBtn').addEventListener('click', async () => {
+  // Player controls & fullscreen
+  async function toggleFullscreen() {
     const frame = $('videoFrame');
     const target = $('playerCard');
     try {
@@ -745,18 +926,33 @@
       else if (frame.requestFullscreen) await frame.requestFullscreen();
       else if (target.requestFullscreen) await target.requestFullscreen();
     } catch (_) {
-      showToast('Full screen was blocked—use the player’s own full-screen button.');
+      showToast('Use the player’s built-in full-screen icon if blocked.');
+    }
+  }
+
+  $('completeCheckbox').addEventListener('change', e => markCompleted(e.target.checked));
+  $('bookmarkBtn').addEventListener('click', toggleBookmark);
+  $('prevBtn').addEventListener('click', () => move(-1));
+  $('nextBtn').addEventListener('click', () => move(1));
+  $('fullscreenBtn').addEventListener('click', toggleFullscreen);
+  $('reloadFrameBtn').addEventListener('click', () => {
+    const frame = $('videoFrame');
+    if (frame.src) {
+      const url = frame.src;
+      frame.src = '';
+      setTimeout(() => { frame.src = url; }, 60);
+      showToast('Reloading video…');
     }
   });
   document.addEventListener('fullscreenchange', () => {
-    $('fullscreenBtn').innerHTML = document.fullscreenElement ? '⛶ <span>Exit full screen</span>' : '⛶ <span>Full screen</span>';
+    $('fullscreenBtn').textContent = document.fullscreenElement ? '⛶ Exit full screen' : '⛶ Full screen';
   });
   $('videoFrame').addEventListener('error', () => {
     $('videoFrame').style.display = 'none';
     $('playerPlaceholder').hidden = false;
   });
 
-  // Shortcuts modal & global keyboard shortcuts
+  // Keyboard shortcuts
   $('openShortcutsBtn').addEventListener('click', () => openModal('shortcutsModal'));
   document.addEventListener('keydown', e => {
     const inField = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
@@ -770,13 +966,14 @@
     else if (e.key === '?') { e.preventDefault(); openModal('shortcutsModal'); }
     else if (e.key.toLowerCase() === 'm') { e.preventDefault(); markCompleted(!completed[selectedId]); }
     else if (e.key.toLowerCase() === 'b') { e.preventDefault(); toggleBookmark(); }
+    else if (e.key.toLowerCase() === 'q') { e.preventDefault(); openPlaylistModal(); }
+    else if (e.key.toLowerCase() === 'f') { e.preventDefault(); toggleFullscreen(); }
     else if (e.key.toLowerCase() === 't') { e.preventDefault(); setTheater(!meta.theater); }
     else if (e.key.toLowerCase() === 's') { e.preventDefault(); window.MAHAD_STUDY?.toggleStudio(); }
     else if (e.altKey && e.key === 'ArrowRight') move(1);
     else if (e.altKey && e.key === 'ArrowLeft') move(-1);
   });
 
-  // Public API for arabic-study.js
   window.MAHAD_APP = {
     getCurrentLesson: () => videos.find(v => String(v.id) === String(selectedId)) || null,
     getCurrentNote: () => notes[selectedId] || '',

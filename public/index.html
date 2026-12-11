@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111318">
+  <meta name="theme-color" content="#0d0a1a">
   <title>Mahad Course Player — Arabic Study Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,9 +11,13 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <!-- Ambient Purple Glow Backdrop -->
+  <div class="bg-orb orb-1" aria-hidden="true"></div>
+  <div class="bg-orb orb-2" aria-hidden="true"></div>
+
   <!-- eMahad One-Time Login Modal -->
   <div class="login-notice" id="loginNotice" role="dialog" aria-modal="true" aria-labelledby="loginNoticeTitle" hidden>
-    <div class="login-notice-card">
+    <div class="login-notice-card glass-card">
       <div class="login-notice-icon">🔐</div>
       <h2 id="loginNoticeTitle">One-time eMahad Sign In</h2>
       <p>Sign in once to your eMahad Campus account so your class recordings load smoothly inside the player.</p>
@@ -28,92 +32,107 @@
   </div>
 
   <div class="app-shell" id="appShell">
-    <!-- Left Sidebar -->
-    <aside class="sidebar" id="sidebar" aria-label="Course video list">
+    <!-- Left Collapsible Sidebar -->
+    <aside class="sidebar glass-panel" id="sidebar" aria-label="Course library navigation">
       <div class="brand-row">
-        <div class="brand-mark" aria-hidden="true">م</div>
         <div class="brand-info">
           <div class="brand-title">Mahad Library</div>
-          <div class="brand-subtitle">Course player &amp; Arabic studio</div>
+          <div class="brand-subtitle" id="catalogRangeNote">Through Dec 3 • Live sync active</div>
         </div>
         <button class="icon-button close-sidebar" id="closeSidebar" aria-label="Close menu">✕</button>
       </div>
 
       <div class="sidebar-summary">
         <div class="summary-line">
-          <span>YOUR PROGRESS</span>
+          <span>OVERALL PROGRESS</span>
           <strong id="overallPercent">0%</strong>
         </div>
         <div class="progress-track"><div class="progress-fill" id="overallBar"></div></div>
         <div class="summary-foot">
-          <span id="completedCount">0 of 118 completed</span>
+          <span id="completedCount">0 of 118 done</span>
           <span id="streakBadge" class="streak-pill" title="Daily study streak">🔥 0d</span>
         </div>
         <div class="summary-actions">
-          <button type="button" class="mini-action-btn" id="jumpNextUnwatchedBtn" title="Jump to next unwatched lesson">▶ Next unwatched</button>
-          <button type="button" class="mini-action-btn" id="openDashboardBtn" title="View study analytics & backup">📊 Stats</button>
-          <button type="button" class="mini-action-btn" id="openAddVideoBtn" title="Add a new recording">+ Add</button>
+          <button type="button" class="mini-action-btn primary-soft" id="jumpNextUnwatchedBtn" title="Resume or jump to next unwatched lesson">▶ Resume</button>
+          <button type="button" class="mini-action-btn" id="openDashboardBtn" title="View study analytics &amp; JSON backup">📊 Stats</button>
+          <button type="button" class="mini-action-btn" id="openAddVideoBtn" title="Add or import recordings">+ Sync</button>
         </div>
       </div>
 
       <div class="search-block">
         <label class="search-wrap">
           <span class="search-icon" aria-hidden="true">⌕</span>
-          <input id="searchInput" type="search" placeholder="Search lessons, topics, notes…" autocomplete="off">
+          <input id="searchInput" type="search" placeholder="Search classes, topics, notes…" autocomplete="off">
           <kbd>/</kbd>
         </label>
         <div class="filter-row" role="group" aria-label="Filter recordings">
           <button type="button" class="filter-chip active" data-filter="all">All</button>
           <button type="button" class="filter-chip" data-filter="unwatched">Unwatched</button>
           <button type="button" class="filter-chip" data-filter="completed">Done</button>
-          <button type="button" class="filter-chip" data-filter="bookmarked">★ Saved</button>
-          <button type="button" class="filter-chip" data-filter="notes">✎ Notes</button>
+          <button type="button" class="filter-chip" data-filter="bookmarked">★</button>
+          <button type="button" class="filter-chip" data-filter="notes">✎</button>
+          <button type="button" class="filter-chip" data-filter="recent">🕘 Recent</button>
+        </div>
+        <div class="view-controls-row">
+          <div class="group-segmented" role="group" aria-label="Group recordings">
+            <button type="button" class="seg-btn active" data-group="date">Date</button>
+            <button type="button" class="seg-btn" data-group="topic">Topics</button>
+            <button type="button" class="seg-btn" data-group="playlists">Queues</button>
+          </div>
+          <button type="button" class="sort-toggle" id="sortToggle" title="Toggle sort order">↑ Oldest</button>
         </div>
         <div class="search-options-row">
           <label class="inline-check">
-            <input type="checkbox" id="searchAllSubjects"> Search all subjects
+            <input type="checkbox" id="searchAllSubjects"> Search across all classes
           </label>
-          <button type="button" class="sort-toggle" id="sortToggle" title="Toggle chronological order">↑ Oldest first</button>
+          <span class="video-count-pill" id="videoCount">118</span>
         </div>
       </div>
 
-      <div class="list-heading"><span>SUBJECTS</span><span id="videoCount">118 videos</span></div>
-      <nav class="subject-tabs" id="subjectTabs" aria-label="Choose a subject"></nav>
+      <!-- Subject Cards with Per-Class Progress Bars -->
+      <nav class="subject-tabs" id="subjectTabs" aria-label="Choose a class"></nav>
+
+      <!-- Playlist Selector Bar (visible when Queues mode is active) -->
+      <div class="playlist-bar" id="playlistBar" hidden>
+        <select id="playlistSelect" aria-label="Select study playlist"></select>
+        <button type="button" class="mini-action-btn" id="newPlaylistBtn" title="Create a new study queue">+ New</button>
+        <button type="button" class="mini-action-btn" id="deletePlaylistBtn" title="Delete selected queue">🗑</button>
+      </div>
 
       <div class="recordings-heading">
-        <span>RECORDINGS</span>
-        <span id="recordingsHint">Oldest to newest</span>
+        <span id="listSectionTitle">RECORDINGS</span>
+        <span id="recordingsHint">Oldest first</span>
       </div>
-      <nav class="course-list" id="courseList" aria-label="Subject recordings"></nav>
-
-      <div class="sidebar-bottom">
-        <span class="status-dot"></span>
-        <span>Progress &amp; notes save on this device</span>
-      </div>
+      <nav class="course-list" id="courseList" aria-label="Class recordings"></nav>
     </aside>
 
     <!-- Main Content Panel -->
     <main class="main-panel">
-      <header class="topbar">
-        <button class="icon-button menu-button" id="openSidebar" aria-label="Open course list">☰</button>
-        <button class="icon-button theater-button" id="theaterBtn" title="Toggle Theater Mode (collapse sidebar)" aria-label="Toggle Theater Mode">◧</button>
+      <!-- Compact 54px Topbar -->
+      <header class="topbar glass-bar">
+        <button class="icon-button menu-button" id="openSidebar" aria-label="Open course menu">☰</button>
+        <button class="icon-button theater-button" id="theaterBtn" title="Collapse/expand sidebar (T)" aria-label="Toggle Theater Mode">◧</button>
+
         <div class="breadcrumb">
-          <span>MAHAD</span>
+          <span class="crumb-root">MAHAD</span>
           <span class="crumb-sep">/</span>
           <span id="crumbCategory">Lugha Class</span>
         </div>
 
+        <span class="sync-status-badge" title="Catalog covers recordings through Dec 3 with weekly auto-sync enabled">
+          <span class="pulse-dot"></span>
+          <span>Through Dec 3 • Auto-sync live</span>
+        </span>
+
         <div class="topbar-right">
-          <!-- Study Pomodoro Timer -->
-          <div class="timer-widget" id="timerWidget" title="Study focus timer">
+          <div class="timer-widget" id="timerWidget" title="Study focus timer (25 / 15 / 5 min)">
             <button type="button" class="timer-btn" id="timerToggleBtn" aria-label="Start or pause study timer">▶</button>
             <span class="timer-display" id="timerDisplay">25:00</span>
-            <button type="button" class="timer-reset-btn" id="timerResetBtn" title="Reset / switch timer mode">↻</button>
+            <button type="button" class="timer-reset-btn" id="timerResetBtn" title="Switch timer duration">↻</button>
           </div>
 
-          <button type="button" class="topbar-pill accent" id="toggleStudyStudioBtn" title="Open Arabic AI Study Studio (Shortcut: S)">
-            <span class="arabic-badge">ع</span>
-            <span>Arabic Study AI</span>
+          <button type="button" class="topbar-pill accent" id="toggleStudyStudioBtn" title="Open Arabic AI Study Studio (S)">
+            <span>Arabic AI</span>
           </button>
 
           <button type="button" class="icon-button" id="openShortcutsBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
@@ -123,29 +142,47 @@
       <div class="workspace-grid" id="workspaceGrid">
         <!-- Lesson Player & Notes Column -->
         <section class="lesson-area">
+          <!-- Compact Lesson Header so Video Starts Immediately Above the Fold -->
           <div class="lesson-heading">
-            <div class="lesson-heading-top">
-              <div class="eyebrow" id="lessonCategory">LUGHA CLASS</div>
-              <div class="lesson-quick-actions">
-                <button type="button" class="chip-action" id="bookmarkBtn" aria-pressed="false" title="Bookmark lesson (Shortcut: B)">
-                  <span id="bookmarkIcon">☆</span> <span id="bookmarkLabel">Bookmark</span>
-                </button>
-                <button type="button" class="chip-action" id="askAiAboutLessonBtn" title="Ask the Arabic AI Tutor about this lesson">
-                  ✦ Explain this lesson
-                </button>
+            <div class="lesson-heading-main">
+              <div class="lesson-title-row">
+                <span class="eyebrow-pill" id="lessonCategory">LUGHA CLASS</span>
+                <span id="lessonMeta" class="lesson-meta"></span>
+                <span class="recent-badge" id="recentBadge" hidden>Recently watched</span>
               </div>
+              <h1 id="lessonTitle">Loading lesson…</h1>
+              <p id="lessonDescription" class="lesson-description"></p>
             </div>
-            <h1 id="lessonTitle">Loading lesson…</h1>
-            <p id="lessonMeta" class="lesson-meta"></p>
-            <p id="lessonDescription" class="lesson-description"></p>
+            <div class="lesson-quick-actions">
+              <label class="complete-pill" title="Mark lesson completed (M)">
+                <input id="completeCheckbox" type="checkbox">
+                <span class="checkmark">✓</span>
+                <span>Completed</span>
+              </label>
+              <button type="button" class="chip-action" id="bookmarkBtn" aria-pressed="false" title="Bookmark lesson (B)">
+                <span id="bookmarkIcon">☆</span> <span id="bookmarkLabel">Save</span>
+              </button>
+              <button type="button" class="chip-action" id="addToPlaylistBtn" title="Add to a custom study queue (Q)">
+                + Queue
+              </button>
+              <button type="button" class="chip-action ai-chip" id="askAiAboutLessonBtn" title="Explain this lesson with Arabic AI">
+                ✦ AI Explain
+              </button>
+            </div>
           </div>
 
-          <section class="player-card" id="playerCard" aria-label="Video player">
+          <!-- Maximized Glass Player Card -->
+          <section class="player-card glass-card" id="playerCard" aria-label="Video player">
             <div class="player-toolbar">
-              <div class="player-label"><span class="live-dot"></span> LESSON PLAYER</div>
+              <div class="player-label">
+                <span class="live-dot"></span>
+                <span id="playerFooterTitle">Selected lesson</span>
+              </div>
               <div class="player-toolbar-actions">
-                <button id="reloadFrameBtn" class="fullscreen-button" type="button" title="Reload video frame">↻ <span>Reload</span></button>
-                <button id="fullscreenBtn" class="fullscreen-button" type="button" title="Enter full screen">⛶ <span>Full screen</span></button>
+                <button type="button" class="tool-btn" id="showLoginNoticeBtn" title="Sign in to eMahad">🔐 Sign In</button>
+                <button type="button" class="tool-btn" id="reloadFrameBtn" title="Reload video frame">↻ Reload</button>
+                <a class="tool-btn" id="externalLink" href="#" target="_blank" rel="noopener">↗ Original</a>
+                <button type="button" class="tool-btn accent" id="fullscreenBtn" title="Enter full screen (F)">⛶ Full screen</button>
               </div>
             </div>
             <div class="player-frame" id="playerFrame">
@@ -157,43 +194,26 @@
                 <a id="placeholderLink" class="primary-link" href="#" target="_blank" rel="noopener">Open on eMahad ↗</a>
               </div>
             </div>
-            <div class="player-footer">
-              <span id="playerFooterTitle">Selected lesson</span>
-              <div class="player-footer-links">
-                <button type="button" class="text-link-btn" id="showLoginNoticeBtn">🔐 eMahad Sign In</button>
-                <a id="externalLink" href="#" target="_blank" rel="noopener">Open original video ↗</a>
-              </div>
-            </div>
           </section>
 
+          <!-- Compact Navigation Bar -->
           <div class="lesson-controls">
-            <button id="prevBtn" class="nav-button secondary" type="button">← <span>Previous lesson</span></button>
+            <button id="prevBtn" class="nav-button secondary" type="button">← <span>Previous</span></button>
             <div class="lesson-position" id="lessonPosition">Lesson 1 of 118</div>
             <button id="nextBtn" class="nav-button primary" type="button"><span>Next lesson</span> →</button>
           </div>
 
-          <div class="completion-panel">
-            <div>
-              <div class="completion-title">Lesson progress</div>
-              <div class="completion-subtitle">Mark complete when finished (Shortcut: <kbd>M</kbd>). Updates your streak &amp; subject stats.</div>
-            </div>
-            <label class="complete-toggle">
-              <input id="completeCheckbox" type="checkbox">
-              <span class="checkmark">✓</span>
-              <span>Mark as completed</span>
-            </label>
-          </div>
-
-          <!-- Personal Lesson Notes Panel -->
-          <section class="notes-panel" aria-label="Lesson notes">
+          <!-- Personal Study Notes & Timestamps -->
+          <section class="notes-panel glass-card" aria-label="Lesson notes">
             <div class="notes-header">
-              <div>
-                <h2 class="notes-title">✎ Lesson Notes &amp; Vocab</h2>
+              <div class="notes-title-group">
+                <h2 class="notes-title">✎ Study Notes &amp; Timestamps</h2>
                 <span class="notes-status" id="notesStatus">Auto-saved locally</span>
               </div>
               <div class="notes-actions">
+                <button type="button" class="mini-action-btn" id="insertTimestampBtn" title="Insert current study timestamp">⏱ + Timestamp</button>
                 <button type="button" class="mini-action-btn" id="toggleArabicBarBtn" title="Toggle Arabic harakat helper">ع Harakat</button>
-                <button type="button" class="mini-action-btn" id="exportNotesBtn" title="Download notes as Markdown">⬇ Export</button>
+                <button type="button" class="mini-action-btn" id="exportNotesBtn" title="Download all notes as Markdown">⬇ Export</button>
               </div>
             </div>
             <div class="harakat-bar" id="harakatBar" hidden>
@@ -211,15 +231,14 @@
               <button type="button" class="harakat-key" data-char="ة" title="Ta Marbuta">ة</button>
               <button type="button" class="harakat-key" data-char="ى" title="Alif Maqsura">ى</button>
             </div>
-            <textarea id="lessonNotesInput" class="notes-textarea" rows="5" placeholder="Write key grammar rules, new Arabic words, or questions for this recording…"></textarea>
+            <textarea id="lessonNotesInput" class="notes-textarea" rows="4" placeholder="Jot down grammar rules, Arabic vocab, or timestamped takeaways for this recording…"></textarea>
           </section>
         </section>
 
-        <!-- Right Drawer / Panel: Free Arabic AI Study Studio -->
-        <aside class="study-studio" id="studyStudio" aria-label="Arabic AI Study Studio" hidden>
+        <!-- Right Slide-Over Drawer: Free Arabic AI Study Studio -->
+        <aside class="study-studio glass-panel" id="studyStudio" aria-label="Arabic AI Study Studio" hidden>
           <div class="studio-header">
             <div class="studio-title-wrap">
-              <span class="studio-badge">ع</span>
               <div>
                 <h2 class="studio-title">Arabic Study Studio</h2>
                 <div class="studio-subtitle" id="aiEngineBadge">Free Built-in + Cloudflare AI</div>
@@ -347,16 +366,12 @@
           </div>
         </aside>
       </div>
-
-      <footer class="main-footer">
-        Mahad Video Library <span>•</span> Progress, notes &amp; flashcards are saved in your browser <span>•</span> Ready for Cloudflare Pages
-      </footer>
     </main>
   </div>
 
   <!-- Stats & Backup Modal -->
   <div class="modal-overlay" id="dashboardModal" role="dialog" aria-modal="true" aria-labelledby="dashboardTitle" hidden>
-    <div class="modal-card">
+    <div class="modal-card glass-card">
       <div class="modal-header">
         <h2 id="dashboardTitle">📊 Study Progress &amp; Backup</h2>
         <button type="button" class="icon-button" data-close-modal="dashboardModal" aria-label="Close">✕</button>
@@ -372,9 +387,27 @@
     </div>
   </div>
 
+  <!-- Add to Custom Study Queue / Playlist Modal -->
+  <div class="modal-overlay" id="playlistModal" role="dialog" aria-modal="true" aria-labelledby="playlistModalTitle" hidden>
+    <div class="modal-card compact glass-card">
+      <div class="modal-header">
+        <h2 id="playlistModalTitle">📚 Study Queues &amp; Playlists</h2>
+        <button type="button" class="icon-button" data-close-modal="playlistModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body form-stack">
+        <p class="modal-hint" id="playlistTargetLesson">Add this recording to any study queue:</p>
+        <div id="playlistCheckList" class="playlist-checklist"></div>
+        <form id="createPlaylistForm" class="inline-create-form">
+          <input type="text" id="newPlaylistNameInput" placeholder="New queue (e.g. Midterm Review)…" required>
+          <button type="submit" class="mini-action-btn primary">Create</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- Add / Sync Recordings Modal -->
   <div class="modal-overlay" id="addVideoModal" role="dialog" aria-modal="true" aria-labelledby="addVideoTitle" hidden>
-    <div class="modal-card">
+    <div class="modal-card glass-card">
       <div class="modal-header">
         <h2 id="addVideoTitle">+ Add or Sync Recordings</h2>
         <button type="button" class="icon-button" data-close-modal="addVideoModal" aria-label="Close">✕</button>
@@ -400,7 +433,7 @@
         </label>
         <label>
           <span>Recording Date</span>
-          <input type="text" id="newVideoDate" placeholder="e.g. Thursday, December 10, 2026" required>
+          <input type="text" id="newVideoDate" placeholder="e.g. Monday, December 14, 2026" required>
         </label>
         <label>
           <span>Recording URL (eMahad link)</span>
@@ -452,18 +485,20 @@
 
   <!-- Keyboard Shortcuts Modal -->
   <div class="modal-overlay" id="shortcutsModal" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle" hidden>
-    <div class="modal-card compact">
+    <div class="modal-card compact glass-card">
       <div class="modal-header">
         <h2 id="shortcutsTitle">⌨ Keyboard Shortcuts</h2>
         <button type="button" class="icon-button" data-close-modal="shortcutsModal" aria-label="Close">✕</button>
       </div>
       <div class="modal-body shortcuts-list">
         <div class="shortcut-row"><span>Focus search</span><kbd>/</kbd></div>
-        <div class="shortcut-row"><span>Previous / Next lesson</span><span><kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd></span></div>
-        <div class="shortcut-row"><span>Mark lesson completed</span><kbd>M</kbd></div>
-        <div class="shortcut-row"><span>Bookmark lesson</span><kbd>B</kbd></div>
+        <div class="shortcut-row"><span>Previous / Next recording</span><span><kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd></span></div>
+        <div class="shortcut-row"><span>Mark recording completed</span><kbd>M</kbd></div>
+        <div class="shortcut-row"><span>Bookmark recording</span><kbd>B</kbd></div>
+        <div class="shortcut-row"><span>Add to study queue</span><kbd>Q</kbd></div>
+        <div class="shortcut-row"><span>Toggle fullscreen player</span><kbd>F</kbd></div>
         <div class="shortcut-row"><span>Toggle Arabic Study Studio</span><kbd>S</kbd></div>
-        <div class="shortcut-row"><span>Toggle Theater Mode</span><kbd>T</kbd></div>
+        <div class="shortcut-row"><span>Collapse / expand sidebar</span><kbd>T</kbd></div>
         <div class="shortcut-row"><span>Close drawers / modals</span><kbd>Esc</kbd></div>
       </div>
     </div>
