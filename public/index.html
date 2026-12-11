@@ -34,6 +34,7 @@
         <span>A popup window will appear for login. Once you sign in and close it, your video will load automatically.</span>
       </div>
       <button class="login-campus-link" id="openEmahadPopupBtn" type="button">Sign in to eMahad Campus ↗</button>
+      <a class="login-direct-link" id="directEmahadLoginLink" href="https://campus.emahad.org/login/index.php" target="_blank" rel="noopener">Popup blocked? Open login in a new tab ↗</a>
       <button class="login-continue" id="loginContinue" type="button">I'm already signed in — Continue to videos</button>
       <div class="login-prefs">
         <label class="login-remember"><input type="checkbox" id="loginDontShowToday" checked> Don't ask again today</label>
@@ -183,6 +184,9 @@
               <button type="button" class="chip-action" id="shareLessonBtn" title="Copy direct link to this recording">
                 🔗 Share
               </button>
+              <button type="button" class="chip-action transcribe-chip" id="openTranscriberBtn" title="Open bilingual English + Arabic class transcriber (C)">
+                🎙 Transcribe
+              </button>
               <button type="button" class="chip-action ai-chip" id="askAiAboutLessonBtn" title="Explain this lesson with Arabic AI">
                 ✦ AI Explain
               </button>
@@ -220,6 +224,112 @@
             <div class="lesson-position" id="lessonPosition">Lesson 1 of 118</div>
             <button id="nextBtn" class="nav-button primary" type="button"><span>Next lesson</span> →</button>
           </div>
+
+          <!-- Bilingual Class Transcriber (English + inline Arabic) -->
+          <section class="transcriber-panel glass-card" id="transcriberPanel" aria-label="Bilingual class transcriber">
+            <div class="transcriber-header">
+              <div class="transcriber-title-group">
+                <h2 class="notes-title">🎙 Class Transcriber</h2>
+                <span class="transcriber-lang-badge" title="Transcribes English with Arabic words and phrases in the middle">EN + Arabic</span>
+                <span class="transcriber-engine-badge" id="transcriberEngineBadge">Checking AI…</span>
+                <span class="transcriber-rec-pill" id="transcriberRecPill" hidden>
+                  <span class="rec-dot" aria-hidden="true"></span>
+                  <span id="transcriberRecTimer">00:00</span>
+                </span>
+              </div>
+              <div class="transcriber-header-actions">
+                <span class="notes-status" id="transcriberStatus">Ready</span>
+                <button type="button" class="mini-action-btn" id="toggleTranscriberBodyBtn" aria-expanded="true" title="Expand or collapse transcriber">▾ Hide</button>
+              </div>
+            </div>
+
+            <div class="transcriber-body" id="transcriberBody">
+              <!-- Capture Controls -->
+              <div class="transcriber-controls">
+                <div class="transcriber-capture-group">
+                  <button type="button" class="transcriber-primary-btn" id="captureTabAudioBtn" title="Capture clean audio directly from this browser tab while the recording plays">
+                    🔊 Capture Tab Audio
+                  </button>
+                  <button type="button" class="mini-action-btn" id="transcribeNowBtn" hidden title="Send current audio buffer right now">
+                    ⚡ Transcribe Chunk
+                  </button>
+                  <button type="button" class="mini-action-btn danger-soft" id="stopTranscribeBtn" hidden title="Stop capturing and finish transcribing">
+                    ⏹ Stop
+                  </button>
+                  <label class="mini-action-btn upload-audio-label" title="Upload an audio clip (.mp3, .m4a, .wav, .webm) to transcribe">
+                    📁 Audio File
+                    <input type="file" id="uploadAudioInput" accept="audio/*" hidden>
+                  </label>
+                </div>
+
+                <div class="transcriber-mode-group">
+                  <label class="transcriber-select-wrap" id="chunkIntervalWrap" title="How often to send tab audio chunks to Bilingual AI">
+                    <span>Chunk</span>
+                    <select id="chunkIntervalSelect" aria-label="Chunk interval">
+                      <option value="15">15s</option>
+                      <option value="20" selected>20s</option>
+                      <option value="30">30s</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Live audio level & hint bar -->
+              <div class="transcriber-meter-row" id="transcriberMeterRow" hidden>
+                <span class="meter-label" id="transcriberSourceLabel">Listening…</span>
+                <div class="meter-track" aria-hidden="true">
+                  <div class="meter-fill" id="transcriberLevelFill"></div>
+                </div>
+                <span class="meter-interim" id="transcriberInterimText"></span>
+              </div>
+
+              <p class="transcriber-tip" id="transcriberTip">
+                Tip: Click <strong>Capture Tab Audio</strong> and choose this tab with <strong>Share tab audio</strong> checked to transcribe the eMahad recording directly using free Cloudflare Workers AI — English sentences with Arabic words in the middle are formatted automatically.
+              </p>
+
+              <!-- Search + Actions Toolbar -->
+              <div class="transcriber-toolbar">
+                <div class="transcriber-search-wrap">
+                  <input type="search" id="transcriptSearchInput" placeholder="Search English or Arabic in this transcript…" autocomplete="off">
+                </div>
+                <div class="transcriber-tool-actions">
+                  <button type="button" class="mini-action-btn" id="polishArabicBtn" title="Use free Cloudflare AI to fix Arabic spelling &amp; add harakat in the middle of English sentences">✦ Polish Arabic</button>
+                  <button type="button" class="mini-action-btn" id="pasteTranscriptBtn" title="Paste or import a transcript (text, VTT, or SRT)">📥 Paste</button>
+                  <button type="button" class="mini-action-btn" id="sendToNotesBtn" title="Append this transcript to Study Notes">→ Notes</button>
+                  <button type="button" class="mini-action-btn" id="copyTranscriptBtn" title="Copy transcript text">📋 Copy</button>
+                  <button type="button" class="mini-action-btn" id="exportTranscriptBtn" title="Download transcript as Markdown">⬇ .md</button>
+                  <button type="button" class="mini-action-btn" id="clearTranscriptBtn" title="Clear transcript for this lesson">🗑</button>
+                </div>
+              </div>
+
+              <!-- Paste / Import Box (collapsible) -->
+              <div class="transcriber-paste-box" id="transcriberPasteBox" hidden>
+                <textarea id="transcriberPasteInput" class="notes-textarea" rows="3" placeholder="Paste bilingual English + Arabic text, VTT, or SRT transcript lines here…"></textarea>
+                <div class="transcriber-paste-actions">
+                  <button type="button" class="mini-action-btn" id="insertSampleBilingualBtn" title="Load a sample English + Arabic class excerpt to preview formatting">Try Sample</button>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" class="mini-action-btn" id="cancelPasteTranscriptBtn">Cancel</button>
+                    <button type="button" class="mini-action-btn primary-soft" id="applyPasteTranscriptBtn">Add to Transcript</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Transcript Feed -->
+              <div class="transcript-feed" id="transcriptFeed" aria-live="polite">
+                <div class="transcript-empty" id="transcriptEmpty">
+                  No transcript yet for this recording. Click <strong>Capture Tab Audio</strong> while playing the class, upload an audio clip, or click <strong>Paste</strong>.
+                </div>
+              </div>
+
+              <!-- Extracted Inline Arabic Terms Bar -->
+              <div class="arabic-terms-bar" id="arabicTermsBar" hidden>
+                <div class="arabic-terms-header">
+                  <span class="arabic-terms-label">Detected Arabic Terms (<span id="arabicTermsCount">0</span>) — click any term to ask AI Tutor</span>
+                </div>
+                <div class="arabic-terms-chips" id="arabicTermsChips"></div>
+              </div>
+            </div>
+          </section>
 
           <!-- Personal Study Notes & Timestamps -->
           <section class="notes-panel glass-card" aria-label="Lesson notes">
@@ -552,6 +662,7 @@
         <div class="shortcut-row"><span>Bookmark recording</span><kbd>B</kbd></div>
         <div class="shortcut-row"><span>Add to study queue</span><kbd>Q</kbd></div>
         <div class="shortcut-row"><span>Toggle fullscreen player</span><kbd>F</kbd></div>
+        <div class="shortcut-row"><span>Toggle Class Transcriber</span><kbd>C</kbd></div>
         <div class="shortcut-row"><span>Toggle Arabic Study Studio</span><kbd>S</kbd></div>
         <div class="shortcut-row"><span>Collapse / expand sidebar</span><kbd>T</kbd></div>
         <div class="shortcut-row"><span>Close drawers / modals</span><kbd>Esc</kbd></div>
@@ -565,5 +676,6 @@
   <script src="videos.js"></script>
   <script src="app.js"></script>
   <script src="arabic-study.js"></script>
+  <script src="transcriber.js"></script>
 </body>
 </html>

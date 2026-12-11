@@ -731,7 +731,8 @@
       recentIds,
       customVideos,
       customFlashcards: readJSON('mahad-custom-flashcards-v1', []),
-      masteredFlashcards: readJSON('mahad-mastered-flashcards-v1', {})
+      masteredFlashcards: readJSON('mahad-mastered-flashcards-v1', {}),
+      transcripts: readJSON('mahad-transcripts-v1', {})
     };
     downloadFile(`mahad-backup-${todayKey()}.json`, JSON.stringify(payload, null, 2), 'application/json');
     showToast('Full JSON backup downloaded');
@@ -753,6 +754,10 @@
         if (Array.isArray(parsed.customVideos)) { customVideos = parsed.customVideos; writeJSON(KEYS.customVideos, customVideos); }
         if (Array.isArray(parsed.customFlashcards)) writeJSON('mahad-custom-flashcards-v1', parsed.customFlashcards);
         if (parsed.masteredFlashcards) writeJSON('mahad-mastered-flashcards-v1', parsed.masteredFlashcards);
+        if (parsed.transcripts && typeof parsed.transcripts === 'object') {
+          writeJSON('mahad-transcripts-v1', parsed.transcripts);
+          window.MAHAD_TRANSCRIBER?.reloadFromStorage();
+        }
         rebuildCatalog();
         selectVideo(selectedId || videos[0]?.id);
         closeModal('dashboardModal');
@@ -913,9 +918,10 @@
       `width=${w},height=${h},left=${left},top=${top},menubar=no,toolbar=no,location=yes,status=no,resizable=yes,scrollbars=yes`
     );
     if (!popup || popup.closed) {
-      window.open('https://campus.emahad.org/login/index.php', '_blank', 'noopener');
       loginPopupStatus.classList.add('waiting');
-      loginPopupStatus.textContent = 'Opened eMahad Campus in a new tab. Once signed in, click "Continue to videos" below.';
+      loginPopupStatus.innerHTML =
+        'Your browser blocked the popup window. Use the <strong>Open login in a new tab ↗</strong> link below, sign in, then click <strong>Continue to videos</strong>.';
+      $('directEmahadLoginLink')?.focus();
       return;
     }
     popup.focus();
@@ -929,6 +935,11 @@
         finishLoginFlow(true);
       }
     }, 500);
+  });
+
+  $('directEmahadLoginLink')?.addEventListener('click', () => {
+    loginPopupStatus.classList.add('waiting');
+    loginPopupStatus.textContent = 'Opened eMahad Campus in a new tab. Once signed in, return here and click "Continue to videos" below.';
   });
 
   $('loginContinue').addEventListener('click', () => { clearInterval(loginPopupPoll); finishLoginFlow(false); });
@@ -1077,6 +1088,7 @@
     else if (e.key.toLowerCase() === 'b') { e.preventDefault(); toggleBookmark(); }
     else if (e.key.toLowerCase() === 'q') { e.preventDefault(); openPlaylistModal(); }
     else if (e.key.toLowerCase() === 'f') { e.preventDefault(); toggleFullscreen(); }
+    else if (e.key.toLowerCase() === 'c') { e.preventDefault(); window.MAHAD_TRANSCRIBER?.toggle(); }
     else if (e.key.toLowerCase() === 't') { e.preventDefault(); setTheater(!meta.theater); }
     else if (e.key.toLowerCase() === 's') { e.preventDefault(); window.MAHAD_STUDY?.toggleStudio(); }
     else if (e.altKey && e.key === 'ArrowRight') move(1);
