@@ -9,6 +9,60 @@
   ],
   "videos": [
     {
+      "id": "139726",
+      "title": "Lugha Class",
+      "description": "Understanding Key Grammar Rules in the Arabic Language.",
+      "date": "Thursday, December 10, 2026",
+      "durationMinutes": 39,
+      "url": "https://campus.emahad.org/mod/bigbluebuttonbn/bbb_view.php?action=play&bn=1894&rid=139726&rtype=presentation",
+      "category": "Lugha Class"
+    },
+    {
+      "id": "139191",
+      "title": "Exercises from Lesson 13",
+      "description": "Lugha Class: Exercise Review for Lesson 13, Saturday, 5th December 2026.",
+      "date": "Saturday, December 5, 2026",
+      "durationMinutes": 51,
+      "url": "https://campus.emahad.org/mod/bigbluebuttonbn/bbb_view.php?action=play&bn=1894&rid=139191&rtype=presentation",
+      "category": "Lugha Class"
+    },
+    {
+      "id": "139725",
+      "title": "Sarf Class",
+      "description": "Exploring the Fundamentals of Arabic Sarf Grammar Concepts.",
+      "date": "Thursday, December 10, 2026",
+      "durationMinutes": 34,
+      "url": "https://campus.emahad.org/mod/bigbluebuttonbn/bbb_view.php?action=play&bn=1890&rid=139725&rtype=presentation",
+      "category": "Sarf Class"
+    },
+    {
+      "id": "139371",
+      "title": "Sarf Class",
+      "description": "Sarf Nazmey Hidayah: Understanding Arabic Sarf Rules.",
+      "date": "Sunday, December 6, 2026",
+      "durationMinutes": 71,
+      "url": "https://campus.emahad.org/mod/bigbluebuttonbn/bbb_view.php?action=play&bn=1890&rid=139371&rtype=presentation",
+      "category": "Sarf Class"
+    },
+    {
+      "id": "139730",
+      "title": "Nahw Class",
+      "description": "FSTU Page 89 - subject or object as nakirah and English translation.",
+      "date": "Thursday, December 10, 2026",
+      "durationMinutes": 75,
+      "url": "https://campus.emahad.org/mod/bigbluebuttonbn/bbb_view.php?action=play&bn=1892&rid=139730&rtype=presentation",
+      "category": "Nahw Class"
+    },
+    {
+      "id": "139367",
+      "title": "Nahw Class",
+      "description": "Tarkib practice - mixed Jumlah Ismiyyah/Jumlah fi'liyyah. Intro to jaar majroor being muta'alliq to the fe'l",
+      "date": "Sunday, December 6, 2026",
+      "durationMinutes": 78,
+      "url": "https://campus.emahad.org/mod/bigbluebuttonbn/bbb_view.php?action=play&bn=1892&rid=139367&rtype=presentation",
+      "category": "Nahw Class"
+    },
+    {
       "id": "139004",
       "title": "Lugha Class",
       "description": "",
