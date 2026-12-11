@@ -351,7 +351,8 @@ async function main() {
 
   await maybeEnrichWithFreeAi(newlyFound);
 
-  // Prepend newest recordings and write both videos.json and videos.js
+  // Stamp lastSyncedAt and write both videos.json and videos.js
+  library.lastSyncedAt = new Date().toISOString();
   library.videos = [...newlyFound, ...library.videos];
   fs.writeFileSync(jsonPath, JSON.stringify(library, null, 2) + '\n', 'utf8');
   fs.writeFileSync(jsPath, 'window.MAHAD_LIBRARY = ' + JSON.stringify(library) + ';\n', 'utf8');
