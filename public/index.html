@@ -4,30 +4,41 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0d0a1a">
-  <title>Mahad Course Player — Arabic Study Studio</title>
+  <meta name="description" content="فِي سَبِيلِ اللَّهِ — Class recordings player with notes, study queues, progress tracking, and a free Arabic AI Study Studio.">
+  <meta property="og:title" content="فِي سَبِيلِ اللَّهِ">
+  <meta property="og:description" content="Lugha, Sarf, Nahw, and Fiqh class recordings with progress tracking, study notes, and Arabic AI tools.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23c084fc'/%3E%3Cstop offset='100%25' stop-color='%236d28d9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M25 20l20 12-20 12V20z' fill='%23fff'/%3E%3C/svg%3E">
+  <title>فِي سَبِيلِ اللَّهِ</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <!-- Offline connection banner -->
+  <div class="offline-banner" id="offlineBanner" role="alert" hidden>
+    ⚠ You appear to be offline — recordings need an internet connection, but your saved notes &amp; flashcards still work locally.
+  </div>
   <!-- Ambient Purple Glow Backdrop -->
   <div class="bg-orb orb-1" aria-hidden="true"></div>
   <div class="bg-orb orb-2" aria-hidden="true"></div>
 
-  <!-- eMahad One-Time Login Modal -->
+  <!-- eMahad Login Modal -->
   <div class="login-notice" id="loginNotice" role="dialog" aria-modal="true" aria-labelledby="loginNoticeTitle" hidden>
     <div class="login-notice-card glass-card">
       <div class="login-notice-icon">🔐</div>
-      <h2 id="loginNoticeTitle">One-time eMahad Sign In</h2>
-      <p>Sign in once to your eMahad Campus account so your class recordings load smoothly inside the player.</p>
+      <h2 id="loginNoticeTitle">Sign in to eMahad</h2>
+      <p>Sign in to your eMahad Campus account so your class recordings load smoothly inside the player.</p>
       <div class="login-status-box" id="loginPopupStatus">
-        <span>Click below to open the eMahad sign-in window right over this page. Once you sign in and close it, your video loads automatically.</span>
+        <span>A popup window will appear for login. Once you sign in and close it, your video will load automatically.</span>
       </div>
       <button class="login-campus-link" id="openEmahadPopupBtn" type="button">Sign in to eMahad Campus ↗</button>
       <button class="login-continue" id="loginContinue" type="button">I'm already signed in — Continue to videos</button>
-      <label class="login-remember"><input type="checkbox" id="loginDontShowAgain" checked> Remember me (don't ask again on this device)</label>
-      <p class="login-footnote">eMahad blocks inline iframes for security, so signing in uses a quick popup window that shares your browser session.</p>
+      <div class="login-prefs">
+        <label class="login-remember"><input type="checkbox" id="loginDontShowToday" checked> Don't ask again today</label>
+        <label class="login-remember"><input type="checkbox" id="loginNeverAsk"> Never ask again on this device</label>
+      </div>
     </div>
   </div>
 
@@ -36,8 +47,8 @@
     <aside class="sidebar glass-panel" id="sidebar" aria-label="Course library navigation">
       <div class="brand-row">
         <div class="brand-info">
-          <div class="brand-title">Mahad Library</div>
-          <div class="brand-subtitle" id="catalogRangeNote">Through Dec 3 • Live sync active</div>
+          <div class="brand-title arabic-brand" dir="rtl">فِي سَبِيلِ اللَّهِ</div>
+          <div class="brand-subtitle" id="catalogRangeNote">Last synced: —</div>
         </div>
         <button class="icon-button close-sidebar" id="closeSidebar" aria-label="Close menu">✕</button>
       </div>
@@ -114,14 +125,14 @@
         <button class="icon-button theater-button" id="theaterBtn" title="Collapse/expand sidebar (T)" aria-label="Toggle Theater Mode">◧</button>
 
         <div class="breadcrumb">
-          <span class="crumb-root">MAHAD</span>
+          <span class="crumb-root arabic-crumb" dir="rtl">فِي سَبِيلِ اللَّهِ</span>
           <span class="crumb-sep">/</span>
           <span id="crumbCategory">Lugha Class</span>
         </div>
 
-        <span class="sync-status-badge" title="Catalog covers recordings through Dec 3 with weekly auto-sync enabled">
+        <span class="sync-status-badge" id="topbarSyncBadge" title="Latest recording sync date">
           <span class="pulse-dot"></span>
-          <span>Through Dec 3 • Auto-sync live</span>
+          <span id="topbarSyncText">Last synced: —</span>
         </span>
 
         <div class="topbar-right">
@@ -130,6 +141,10 @@
             <span class="timer-display" id="timerDisplay">25:00</span>
             <button type="button" class="timer-reset-btn" id="timerResetBtn" title="Switch timer duration">↻</button>
           </div>
+
+          <button type="button" class="topbar-pill subtle" id="openFeedbackBtn" title="Report a bug or suggest a new idea">
+            <span>💬 Feedback</span>
+          </button>
 
           <button type="button" class="topbar-pill accent" id="toggleStudyStudioBtn" title="Open Arabic AI Study Studio (S)">
             <span>Arabic AI</span>
@@ -164,6 +179,9 @@
               </button>
               <button type="button" class="chip-action" id="addToPlaylistBtn" title="Add to a custom study queue (Q)">
                 + Queue
+              </button>
+              <button type="button" class="chip-action" id="shareLessonBtn" title="Copy direct link to this recording">
+                🔗 Share
               </button>
               <button type="button" class="chip-action ai-chip" id="askAiAboutLessonBtn" title="Explain this lesson with Arabic AI">
                 ✦ AI Explain
@@ -480,6 +498,43 @@
           <button type="button" class="nav-button primary" id="runSmartImportBtn">Extract &amp; Import</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Feedback & Ideas Modal (routes straight to GitHub Issues for free, with Copy fallback) -->
+  <div class="modal-overlay" id="feedbackModal" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle" hidden>
+    <div class="modal-card glass-card">
+      <div class="modal-header">
+        <h2 id="feedbackTitle">💬 Feedback, Bugs &amp; Feature Ideas</h2>
+        <button type="button" class="icon-button" data-close-modal="feedbackModal" aria-label="Close">✕</button>
+      </div>
+      <form class="modal-body form-stack" id="feedbackForm">
+        <p class="modal-hint">Spotted a bug, a missing recording, or have an idea to make <strong dir="rtl">فِي سَبِيلِ اللَّهِ</strong> better? Submit it straight to our GitHub Issues board so it reaches the site maintainer.</p>
+        <label>
+          <span>Type</span>
+          <select id="feedbackType" required>
+            <option value="bug">🐞 Bug Report</option>
+            <option value="enhancement">💡 New Feature / Idea</option>
+            <option value="missing-recording">🎥 Missing Recording</option>
+            <option value="feedback">💬 General Feedback</option>
+          </select>
+        </label>
+        <label>
+          <span>Short Summary</span>
+          <input type="text" id="feedbackSummary" placeholder="e.g. Add playback speed notes or Dec 10 Nahw recording" required>
+        </label>
+        <label>
+          <span>Details</span>
+          <textarea id="feedbackDetails" class="notes-textarea" rows="4" placeholder="Describe what happened or what you'd love to see added…" required></textarea>
+        </label>
+        <label class="inline-check" style="flex-direction:row;align-items:center;font-size:11.5px;color:#b5add2">
+          <input type="checkbox" id="feedbackIncludeContext" checked> Include current lesson &amp; browser info (helpful for bug reports)
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="nav-button secondary" id="copyFeedbackBtn">📋 Copy Text</button>
+          <button type="submit" class="nav-button primary">Submit on GitHub Issues ↗</button>
+        </div>
+      </form>
     </div>
   </div>
 

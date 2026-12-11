@@ -72,10 +72,35 @@
   }
 
   rebuildCatalog();
-  selectedId = (meta.lastId && videos.some(v => String(v.id) === String(meta.lastId)))
-    ? meta.lastId
-    : videos[0]?.id;
+  const urlLessonParam = new URLSearchParams(window.location.search).get('lesson');
+  selectedId = (urlLessonParam && videos.some(v => String(v.id) === String(urlLessonParam)))
+    ? urlLessonParam
+    : ((meta.lastId && videos.some(v => String(v.id) === String(meta.lastId)))
+      ? meta.lastId
+      : videos[0]?.id);
   activeCategory = (videos.find(v => String(v.id) === String(selectedId))?.category) || categories[0] || 'Uncategorized';
+
+  function updateLastSyncedBadge() {
+    let syncDateObj = null;
+    if (data.lastSyncedAt) {
+      const parsed = Date.parse(data.lastSyncedAt);
+      if (!Number.isNaN(parsed)) syncDateObj = new Date(parsed);
+    }
+    if (!syncDateObj) {
+      let latestMs = 0;
+      for (const v of videos) {
+        const ms = Date.parse(v.date || '');
+        if (!Number.isNaN(ms) && ms > latestMs) latestMs = ms;
+      }
+      if (latestMs) syncDateObj = new Date(latestMs);
+    }
+    const label = syncDateObj
+      ? `Last synced: ${syncDateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
+      : 'Last synced: —';
+    if ($('catalogRangeNote')) $('catalogRangeNote').textContent = label;
+    if ($('topbarSyncText')) $('topbarSyncText').textContent = label;
+  }
+  updateLastSyncedBadge();
 
   const countCompleted = list => list.filter(v => completed[v.id]).length;
 
@@ -319,6 +344,12 @@
     writeJSON(KEYS.meta, meta);
 
     $('lessonTitle').textContent = video.title || 'Untitled video';
+    document.title = `${video.title || video.category || 'Lesson'} — فِي سَبِيلِ اللَّهِ`;
+    try {
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set('lesson', String(video.id));
+      window.history.replaceState({}, '', nextUrl.toString());
+    } catch (_) {}
     $('lessonCategory').textContent = (video.category || 'Uncategorized').toUpperCase();
     $('crumbCategory').textContent = video.category || 'Uncategorized';
     const details = [video.date, video.durationMinutes ? `${video.durationMinutes} min` : null].filter(Boolean);
@@ -519,7 +550,7 @@
   });
 
   $('exportNotesBtn').addEventListener('click', () => {
-    const lines = ['# Mahad Course Study Notes', ''];
+    const lines = ['# فِي سَبِيلِ اللَّهِ — Study Notes', ''];
     videos.forEach(v => {
       if (notes[v.id] && notes[v.id].trim()) {
         lines.push(`## ${v.category} — ${v.title} (${v.date || ''})`);
@@ -843,14 +874,17 @@
     $('importHtmlText').value = '';
   });
 
-  // One-time eMahad Login Popup
+  // eMahad Login Popup (resets daily when "Don't ask again today" is checked, or never asks if "Never ask again" is checked)
   const loginNotice = $('loginNotice');
   const loginPopupStatus = $('loginPopupStatus');
   let loginPopupPoll = null;
 
   function finishLoginFlow(reloadFrame) {
-    if ($('loginDontShowAgain')?.checked) {
-      meta.emahadSignedIn = true;
+    if ($('loginNeverAsk')?.checked) {
+      meta.loginNeverAsk = true;
+      writeJSON(KEYS.meta, meta);
+    } else if ($('loginDontShowToday')?.checked) {
+      meta.loginDismissedDate = todayKey();
       writeJSON(KEYS.meta, meta);
     }
     loginNotice.hidden = true;
@@ -865,7 +899,9 @@
     }
   }
 
-  if (!meta.emahadSignedIn) loginNotice.hidden = false;
+  if (!meta.loginNeverAsk && meta.loginDismissedDate !== todayKey()) {
+    loginNotice.hidden = false;
+  }
 
   $('openEmahadPopupBtn')?.addEventListener('click', () => {
     const w = 480, h = 660;
@@ -884,7 +920,7 @@
     }
     popup.focus();
     loginPopupStatus.classList.add('waiting');
-    loginPopupStatus.textContent = 'Sign in inside the eMahad popup window, then close it — your video will reload automatically.';
+    loginPopupStatus.textContent = 'Sign in inside the popup window, then close it — your video will reload automatically.';
     clearInterval(loginPopupPoll);
     loginPopupPoll = setInterval(() => {
       if (popup.closed) {
@@ -898,7 +934,7 @@
   $('loginContinue').addEventListener('click', () => { clearInterval(loginPopupPoll); finishLoginFlow(false); });
   $('showLoginNoticeBtn').addEventListener('click', () => {
     loginPopupStatus.classList.remove('waiting');
-    loginPopupStatus.textContent = 'Click below to open the eMahad sign-in window right over this page. Once you sign in and close it, your video loads automatically.';
+    loginPopupStatus.textContent = 'A popup window will appear for login. Once you sign in and close it, your video will load automatically.';
     loginNotice.hidden = false;
   });
 
@@ -932,6 +968,79 @@
 
   $('completeCheckbox').addEventListener('change', e => markCompleted(e.target.checked));
   $('bookmarkBtn').addEventListener('click', toggleBookmark);
+  $('shareLessonBtn')?.addEventListener('click', async () => {
+    const shareUrl = new URL(window.location.href);
+    if (selectedId) shareUrl.searchParams.set('lesson', String(selectedId));
+    const link = shareUrl.toString();
+    try {
+      await navigator.clipboard.writeText(link);
+      showToast('Direct lesson link copied 🔗');
+    } catch (_) {
+      prompt('Copy direct lesson link:', link);
+    }
+  });
+
+  // Offline / Online connection banner
+  function syncOfflineBanner() {
+    const banner = $('offlineBanner');
+    if (banner) banner.hidden = navigator.onLine !== false;
+  }
+  window.addEventListener('online', syncOfflineBanner);
+  window.addEventListener('offline', syncOfflineBanner);
+  syncOfflineBanner();
+
+  // Feedback & Ideas Modal -> GitHub Issues + Copy Fallback
+  const GITHUB_ISSUES_URL = 'https://github.com/setupmyhp-del/Class-recs/issues/new';
+  function buildFeedbackPayload() {
+    const type = $('feedbackType').value;
+    const summary = $('feedbackSummary').value.trim();
+    const details = $('feedbackDetails').value.trim();
+    const includeContext = $('feedbackIncludeContext').checked;
+    const typeLabels = {
+      bug: 'Bug',
+      enhancement: 'Idea',
+      'missing-recording': 'Missing Recording',
+      feedback: 'Feedback'
+    };
+    const title = `[${typeLabels[type] || 'Feedback'}] ${summary}`;
+    const lines = [details];
+    if (includeContext) {
+      const cur = videos.find(v => String(v.id) === String(selectedId));
+      lines.push('', '---', '**Context**');
+      if (cur) lines.push(`- Current lesson: ${cur.category} — ${cur.title} (${cur.date || 'n/a'}, ID: ${cur.id})`);
+      lines.push(`- Page URL: ${window.location.href}`);
+      lines.push(`- Browser: ${navigator.userAgent}`);
+    }
+    return { title, body: lines.join('\n'), label: type };
+  }
+
+  $('openFeedbackBtn')?.addEventListener('click', () => openModal('feedbackModal'));
+  $('feedbackForm')?.addEventListener('submit', e => {
+    e.preventDefault();
+    const { title, body, label } = buildFeedbackPayload();
+    const params = new URLSearchParams({ title, body, labels: label });
+    window.open(`${GITHUB_ISSUES_URL}?${params.toString()}`, '_blank', 'noopener');
+    closeModal('feedbackModal');
+    e.target.reset();
+    $('feedbackIncludeContext').checked = true;
+    showToast('Opening GitHub Issues to submit feedback ↗');
+  });
+  $('copyFeedbackBtn')?.addEventListener('click', async () => {
+    const summary = $('feedbackSummary').value.trim();
+    const details = $('feedbackDetails').value.trim();
+    if (!summary && !details) {
+      showToast('Write a summary or details first.');
+      return;
+    }
+    const { title, body } = buildFeedbackPayload();
+    const fullText = `${title}\n\n${body}`;
+    try {
+      await navigator.clipboard.writeText(fullText);
+      showToast('Feedback copied to clipboard 📋');
+    } catch (_) {
+      prompt('Copy your feedback:', fullText);
+    }
+  });
   $('prevBtn').addEventListener('click', () => move(-1));
   $('nextBtn').addEventListener('click', () => move(1));
   $('fullscreenBtn').addEventListener('click', toggleFullscreen);

@@ -149,6 +149,20 @@ kbd {
   flex-shrink: 0;
 }
 .brand-title { font-size: 13.5px; font-weight: 750; letter-spacing: 0.01em; }
+.brand-title.arabic-brand {
+  font-family: var(--arabic-font);
+  font-size: 20px;
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: #f5f3ff;
+}
+.arabic-crumb {
+  font-family: var(--arabic-font);
+  font-size: 15px;
+  letter-spacing: 0;
+  font-weight: 700;
+  color: #d8b4fe;
+}
 .brand-subtitle { font-size: 10px; color: var(--muted); margin-top: 1px; }
 
 .icon-button {
@@ -601,6 +615,23 @@ kbd {
 .timer-btn:hover, .timer-reset-btn:hover { background: rgba(167, 139, 250, 0.35); }
 .timer-display { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 38px; text-align: center; }
 
+.topbar-pill.subtle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e2daf8;
+  border-radius: 99px;
+  padding: 5px 11px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.topbar-pill.subtle:hover {
+  background: rgba(167, 139, 250, 0.18);
+  border-color: var(--line-bright);
+  color: #fff;
+}
 .topbar-pill.accent {
   display: inline-flex;
   align-items: center;
@@ -1338,8 +1369,30 @@ kbd {
 .login-campus-link:hover { filter: brightness(1.1); }
 .login-continue { margin-top: 8px; border: 1px solid var(--line-bright); background: rgba(255, 255, 255, 0.05); color: #ebe6fc; }
 .login-continue:hover { background: rgba(167, 139, 250, 0.16); }
-.login-remember { display: inline-flex; align-items: center; gap: 6px; margin-top: 11px; font-size: 11px; color: var(--muted); cursor: pointer; }
-.login-footnote { font-size: 10.5px !important; color: #8b82ad !important; margin: 10px 0 0 !important; }
+.login-prefs {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+.login-remember { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); cursor: pointer; }
+.login-remember input { accent-color: var(--accent); }
+
+/* Offline Banner */
+.offline-banner {
+  position: sticky;
+  top: 0;
+  z-index: 1250;
+  background: linear-gradient(90deg, #991b1b, #b45309);
+  color: #fff;
+  text-align: center;
+  padding: 7px 14px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+}
+.offline-banner[hidden] { display: none; }
 
 /* Toast */
 .toast {
